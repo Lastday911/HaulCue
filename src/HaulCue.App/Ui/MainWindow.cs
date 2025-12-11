@@ -44,7 +44,7 @@ internal sealed class MainWindow : Form
         Text = "HaulCue";
         Icon = ApplicationIcon.Value;
         ClientSize = new Size(1080, 720);
-        MinimumSize = new Size(1070, 640);
+        MinimumSize = new Size(1024, 640);
         StartPosition = FormStartPosition.CenterScreen;
         KeyPreview = true;
 
@@ -102,10 +102,25 @@ internal sealed class MainWindow : Form
         }
         ResumeLayout(performLayout: true);
 
+        // Small or strongly scaled screens: the sign and the margins give way, not the button texts.
+        var narrow = false;
+        SizeChanged += (_, _) =>
+        {
+            var tight = ClientSize.Width < LogicalToDeviceUnits(1050);
+            if (tight == narrow || WindowState == FormWindowState.Minimized) return;
+            narrow = tight;
+            layout.ColumnStyles[0].Width = LogicalToDeviceUnits(tight ? 184 : 216);
+            sign.Padding = Scaled(tight ? 14 : 20, 22, 20);
+            content.Padding = Scaled(tight ? 20 : 32, 28, 24);
+        };
+
         navigation.SelectedIndexChanged += (_, _) => ShowSelectedPage();
         navigation.SelectedIndex = 0;
         refresh.Tick += (_, _) => RefreshState();
         VisibleChanged += (_, _) => { refresh.Enabled = Visible; if (Visible) RefreshState(); };
+
+        Padding Scaled(int side, int top, int bottom) =>
+            new(LogicalToDeviceUnits(side), LogicalToDeviceUnits(top), LogicalToDeviceUnits(side), LogicalToDeviceUnits(bottom));
 
         static string IconFor(WindowPage page) => page switch
         {

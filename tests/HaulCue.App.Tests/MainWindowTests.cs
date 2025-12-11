@@ -58,10 +58,15 @@ public sealed class MainWindowTests
         }
     }, language);
 
-    [Fact]
-    public void Button_texts_fit_at_the_smallest_window_size() => Run((window, _, _) =>
+    [Theory]
+    [InlineData(OutputLanguage.German)]
+    [InlineData(OutputLanguage.English)]
+    public void Button_texts_fit_on_a_screen_1024_pixels_wide(OutputLanguage language) => Run((window, _, _) =>
     {
-        window.Size = window.MinimumSize;
+        // Windows also shrinks a window to this width when its minimum size is larger than the screen.
+        Assert.True(window.MinimumSize.Width <= window.LogicalToDeviceUnits(1024));
+        window.MinimumSize = System.Drawing.Size.Empty;
+        window.Size = new(window.LogicalToDeviceUnits(1020), window.LogicalToDeviceUnits(640));
         foreach (var page in Enum.GetValues<WindowPage>())
         {
             Go(window, page);
@@ -73,7 +78,7 @@ public sealed class MainWindowTests
                     Assert.True(window.RectangleToScreen(window.ClientRectangle).Contains(button.Parent!.RectangleToScreen(button.Bounds)), $"{page}: {button.Text} is cut off");
             }
         }
-    });
+    }, language);
 
     [Fact]
     public void Editing_a_shortcut_changes_only_the_selected_query_and_saves_it() => Run((window, actions, _) =>
