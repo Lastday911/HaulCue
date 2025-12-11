@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>HaulCue: ETS2 driving keys</title>
+<h1>HaulCue: ETS2 driving keys</h1>
+<p>Pre-release build for NVDA 2026.2; not yet fully tested in the real game.
+This extension is not an ETS2 plug-in and does not replace HaulCue.</p>
+<h2>Behaviour</h2>
+<p>While ETS2 has focus, the four plain arrow keys and W, A, S, D do not cancel
+NVDA speech. Command-key reporting is also disabled for those gestures; driving
+letters do not enter character or word echo. Keys are never consumed, simulated
+or recorded.</p>
+<p>Left and right Ctrl are unchanged. HaulCue uses Ctrl to clear its own queue
+and stop NVDA. Its ten query shortcuts are unchanged. Other keys, modified
+combinations, input help, sleep mode and other applications retain normal behaviour.</p>
+<p>Character/word echo exception: NVDA's typed-character event carries no
+original modifier information. W/A/S/D entered using Shift or Caps Lock are
+therefore also excluded from character and word echo. The speech-cancellation
+effect of the modified gesture itself is unchanged.</p>
+<p>The protection applies to NVDA speech from any source, not exclusively HaulCue.
+It also applies in ETS2 menus while the game has focus. New focus announcements,
+other add-ons or explicit new queries can still interrupt speech. W/A/S/D remain
+typeable in game text fields but are not individually echoed. This does not
+promise accessible game menus.</p>
+<h2>Installation and removal</h2>
+<p>Starting with 0.1.0-dev.2, a local Windows event bound to the NVDA process
+reports completed NVDA startup to HaulCue. It contains no driving data and changes
+neither speech nor input. No signal is published on the secure desktop. Fully
+restart NVDA after installing, updating or reloading this add-on. The new HaulCue
+startup build cannot start without the enabled add-on; Controller reachability alone
+is insufficient.</p>
+<p>Back up the configuration of the portable NVDA instance actually in use.
+Open its NVDA+N menu, Tools, Add-on Store or add-on manager, and select the local
+package using “Install from external source”. Do not force unverified
+compatibility. Have an existing ETS2 app module checked for conflicts first.</p>
+<p>Restart NVDA only after deliberate confirmation and never while driving.
+Neither HaulCue nor the ETS2 plug-in DLL is replaced. To revert, disable or
+remove this extension in the same manager, then restart NVDA. No global NVDA
+settings are changed.</p>
+<h2>Safe acceptance test</h2>
+<ol>
+<li>Load ETS2 and, while stationary, request the long HaulCue status with
+Ctrl+Shift+Windows+U. Release the modifiers afterwards.</li>
+<li>Check each arrow and WASD key, held keys and fast sequences. Speech should
+continue. Test the actual driving response only in a safe location.</li>
+<li>Stop using each Ctrl key: no old speech should resume. Then check G and rapid
+U–G queries.</li>
+<li>Alt+Tab away: normal NVDA behaviour must return outside ETS2. With input help
+enabled, the driving keys must be described again.</li>
+<li>Repeat HaulCue's lock-screen test. Disabling the extension and restarting
+NVDA must restore the previous behaviour.</li>
+</ol>
+<p>If behaviour is unexpected, stop driving and disable the extension.</p>
+<h2>License</h2>
+<p>Open source under the MIT License; the text is included in the package as LICENSE.txt.</p>
+</html>

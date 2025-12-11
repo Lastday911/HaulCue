@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <!-- The speech backend is called synchronously from thread-pool threads by
+         design, and the test host keeps pool threads busy as well. With the
+         default minimum of one thread per processor, a two-core CI runner
+         stalls such a call for up to a second until the pool grows, and tests
+         running in parallel then miss their time limits. -->
+    <ThreadPoolMinThreads>16</ThreadPoolMinThreads>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\HaulCue.App\HaulCue.App.csproj" />
+    <None Include="..\fixtures\protocol\happy-path.bin" Link="fixtures\protocol\happy-path.bin" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\packaging\config.example.json" Link="fixtures\config.example.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,139 @@
+{
+  "$schema": "dependencies.schema.json",
+  "schemaVersion": 1,
+  "payloadRoot": ".third-party",
+  "dependencies": [
+    {
+      "id": "scs-telemetry-sdk",
+      "name": "SCS Telemetry SDK",
+      "version": "1.14",
+      "purpose": "build-only",
+      "sourcePage": "https://modding.scssoft.com/wiki/Documentation/Engine/SDK/Telemetry",
+      "downloadUrl": "https://download.eurotrucksimulator2.com/scs_sdk_1_14.zip",
+      "archiveFileName": "scs_sdk_1_14.zip",
+      "sha256": "C6C1F7376B7324994D9F9C567F3C4141FBBF305B6BF803BC4CFEEF2437B2023A",
+      "sha256Status": "verified",
+      "sha256Provenance": "locally_verified",
+      "destination": "scs-telemetry-sdk/1.14",
+      "expectedArchiveEntries": [
+        "sdk_license.txt"
+      ],
+      "license": {
+        "spdx": "MIT",
+        "copyright": "SCS SDK — Copyright (C) 2016 SCS Software",
+        "archivePath": "sdk_license.txt",
+        "sourceUrl": "https://download.eurotrucksimulator2.com/scs_sdk_1_14.zip",
+        "repositoryPath": "LICENSES/SCS-SDK-1.14-MIT.txt",
+        "sha256": "DA45FFCA18F44F1FD26B4FB8DA8767BBF0F052799C60838C1E8FBEE4FBE07B50"
+      },
+      "releasePolicy": "SCS material remains separate from the HaulCue MIT License; preserve the original notice in source and binary distributions."
+    },
+    {
+      "id": "nvda-controller-client",
+      "name": "NVDA Controller Client",
+      "version": "2026.2",
+      "releaseTag": "release-2026.2",
+      "revision": "f62c980589d1ac30babf68ad48177e9ad29a2e84",
+      "purpose": "runtime",
+      "sourcePage": "https://github.com/nvaccess/nvda/releases/tag/release-2026.2",
+      "downloadUrl": "https://download.nvaccess.org/releases/2026.2/nvda_2026.2_controllerClient.zip",
+      "archiveFileName": "nvda_2026.2_controllerClient.zip",
+      "sha256": "510736F021AEFA33378076FA342A4524B586BC1C6B096DB9479AF42B28AAC649",
+      "sha256Status": "verified",
+      "sha256Provenance": "locally_verified",
+      "destination": "nvda-controller-client/2026.2",
+      "expectedArchiveEntries": [
+        "x64/nvdaControllerClient.dll",
+        "license.txt"
+      ],
+      "verifiedArchiveEntries": [
+        {
+          "path": "x64/nvdaControllerClient.dll",
+          "sha256": "598B7EC3DC469814F571275929F676CE73834C469FBDB359A06FD4DB4E0FC866"
+        }
+      ],
+      "correspondingSource": {
+        "revision": "f62c980589d1ac30babf68ad48177e9ad29a2e84",
+        "downloadUrl": "https://github.com/nvaccess/nvda/archive/f62c980589d1ac30babf68ad48177e9ad29a2e84.tar.gz",
+        "archiveFileName": "nvda-f62c980589d1ac30babf68ad48177e9ad29a2e84.tar.gz",
+        "sha256": "847186D1E3E62AA3C93173C6BF848F67F5376D668FE05FC31F4D2DAD1AF3E9BE",
+        "sha256Status": "verified",
+        "sha256Provenance": "locally_verified",
+        "sizeBytes": 56798744
+      },
+      "license": {
+        "spdx": "LGPL-2.1-only",
+        "copyright": null,
+        "archivePath": "license.txt",
+        "sourceUrl": "https://github.com/nvaccess/nvda/blob/f62c980589d1ac30babf68ad48177e9ad29a2e84/extras/controllerClient/license.txt",
+        "repositoryPath": "LICENSES/NVDA-Controller-Client-LGPL-2.1.txt",
+        "sha256": "36B6D3FA47916943FD5FEC313C584784946047EC1337A78B440E5992CB595F89"
+      },
+      "releasePolicy": "Keep the x64 DLL dynamically replaceable and ship the exact license, notices, version and corresponding source access required by LGPL 2.1."
+    },
+    {
+      "id": "rencloud-scs-sdk-plugin",
+      "name": "RenCloud scs-sdk-plugin",
+      "version": "V.1.12.1",
+      "releaseTag": "V.1.12.1",
+      "revision": "d7216cb16c178be34feb04d9d6f67dd8e71ab8de",
+      "purpose": "spike-only",
+      "sourcePage": "https://github.com/RenCloud/scs-sdk-plugin/releases/tag/V.1.12.1",
+      "downloadUrl": "https://github.com/RenCloud/scs-sdk-plugin/releases/download/V.1.12.1/release_v_1_12_1.zip",
+      "archiveFileName": "release_v_1_12_1.zip",
+      "sha256": "3679EC81407DE0EBFB45241E496E2AD31E30A6E409EF0246FC86195BFEE9C9A5",
+      "sha256Status": "verified",
+      "sha256Provenance": "locally_verified",
+      "destination": "rencloud-scs-sdk-plugin/V.1.12.1",
+      "expectedArchiveEntries": [
+        "release_v_1_12_1/Win64/scs-telemetry.dll"
+      ],
+      "verifiedArchiveEntries": [
+        {
+          "path": "release_v_1_12_1/Win64/scs-telemetry.dll",
+          "sha256": "1D03DBC7A975E72203C60A7B9998021CEB8800B836BF28A131279979AD386CD4"
+        }
+      ],
+      "sourceArchive": {
+        "revision": "d7216cb16c178be34feb04d9d6f67dd8e71ab8de",
+        "downloadUrl": "https://codeload.github.com/RenCloud/scs-sdk-plugin/zip/d7216cb16c178be34feb04d9d6f67dd8e71ab8de",
+        "archiveFileName": "scs-sdk-plugin-d7216cb16c178be34feb04d9d6f67dd8e71ab8de.zip",
+        "sha256": "EBCE4492655408B7454C15C5EC57BF088ADB39EEA79F4B6C72C6CD0170339B68",
+        "sha256Status": "verified",
+        "sha256Provenance": "locally_verified",
+        "sizeBytes": 3473654,
+        "root": "scs-sdk-plugin-d7216cb16c178be34feb04d9d6f67dd8e71ab8de/",
+        "destination": "source",
+        "expectedArchiveEntries": [
+          "scs-sdk-plugin-d7216cb16c178be34feb04d9d6f67dd8e71ab8de/LICENSE",
+          "scs-sdk-plugin-d7216cb16c178be34feb04d9d6f67dd8e71ab8de/scs-telemetry/inc/scs-telemetry-common.hpp"
+        ],
+        "verifiedEntries": [
+          {
+            "path": "scs-sdk-plugin-d7216cb16c178be34feb04d9d6f67dd8e71ab8de/LICENSE",
+            "sha256": "C6F739C28BD3AC87CA186AAFA606A2ECD0E17E5B1F3863AC1707ACA58F140A5E"
+          },
+          {
+            "path": "scs-sdk-plugin-d7216cb16c178be34feb04d9d6f67dd8e71ab8de/scs-telemetry/inc/scs-telemetry-common.hpp",
+            "sha256": "8E195082BDE8876AA5906DA8F9BEA835BDD7440EE444C308887BE52A0F35FBD4"
+          }
+        ]
+      },
+      "packageExclusionPatterns": [
+        "*rencloud*",
+        "*scs-sdk-plugin-d7216cb16c178be34feb04d9d6f67dd8e71ab8de*",
+        "*release_v_1_12_1*",
+        "*scs-telemetry.dll*"
+      ],
+      "license": {
+        "spdx": "MIT",
+        "copyright": "Copyright (c) 2014 Hans",
+        "archivePath": null,
+        "sourceUrl": "https://raw.githubusercontent.com/RenCloud/scs-sdk-plugin/d7216cb16c178be34feb04d9d6f67dd8e71ab8de/LICENSE",
+        "repositoryPath": "LICENSES/RenCloud-scs-sdk-plugin-MIT.txt",
+        "sha256": "C6F739C28BD3AC87CA186AAFA606A2ECD0E17E5B1F3863AC1707ACA58F140A5E"
+      },
+      "releasePolicy": "Internal time-boxed spike only; never include RenCloud files in tester or product packages."
+    }
+  ]
+}

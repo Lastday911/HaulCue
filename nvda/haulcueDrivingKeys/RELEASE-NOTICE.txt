@@ -1,0 +1,11 @@
+PRE-RELEASE BUILD
+
+Original HaulCue driving-key integration by Lastday911.
+No NVDA source code or binaries are included in this archive.
+
+This add-on is open source under the MIT License; see LICENSE.txt in this
+archive. NVDA itself is a separate GPL-licensed application. The MIT License
+is compatible with it and does not relicense any part of NVDA.
+
+The NVDA 2026.2 metadata identifies the targeted API, not completed manual
+compatibility certification. Real NVDA/ETS2 acceptance is still required.

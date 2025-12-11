@@ -1,0 +1,76 @@
+{
+  "version": 10,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 31,
+    "patch": 6
+  },
+  "configurePresets": [
+    {
+      "name": "vs2022-x64-base",
+      "hidden": true,
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "toolset": "v143",
+      "cacheVariables": {
+        "BUILD_TESTING": "ON"
+      }
+    },
+    {
+      "name": "vs2022-x64-debug",
+      "displayName": "Visual Studio 2022 v143 x64 - Debug",
+      "description": "Configure the reference x64 Debug build.",
+      "inherits": "vs2022-x64-base",
+      "binaryDir": "${sourceDir}/out/build/vs2022-x64-debug"
+    },
+    {
+      "name": "vs2022-x64-release",
+      "displayName": "Visual Studio 2022 v143 x64 - Release",
+      "description": "Configure the reference x64 Release build.",
+      "inherits": "vs2022-x64-base",
+      "binaryDir": "${sourceDir}/out/build/vs2022-x64-release"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "vs2022-x64-debug",
+      "displayName": "Build Visual Studio 2022 v143 x64 - Debug",
+      "configurePreset": "vs2022-x64-debug",
+      "configuration": "Debug"
+    },
+    {
+      "name": "vs2022-x64-release",
+      "displayName": "Build Visual Studio 2022 v143 x64 - Release",
+      "configurePreset": "vs2022-x64-release",
+      "configuration": "Release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "vs2022-x64-debug",
+      "displayName": "Test Visual Studio 2022 v143 x64 - Debug",
+      "configurePreset": "vs2022-x64-debug",
+      "configuration": "Debug",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": true
+      }
+    },
+    {
+      "name": "vs2022-x64-release",
+      "displayName": "Test Visual Studio 2022 v143 x64 - Release",
+      "configurePreset": "vs2022-x64-release",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": true
+      }
+    }
+  ]
+}

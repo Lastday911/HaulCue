@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<title>HaulCue: ETS2-Fahrtasten</title>
+<h1>HaulCue: ETS2-Fahrtasten</h1>
+<p>Vorabversion für NVDA 2026.2, im echten Spiel noch nicht vollständig geprüft.
+Diese Erweiterung ist kein ETS2-Plugin und ersetzt HaulCue nicht.</p>
+<h2>Verhalten</h2>
+<p>Bei fokussiertem ETS2 unterbrechen die vier Pfeiltasten sowie W, A, S und D
+ohne Zusatztasten die laufende NVDA-Sprache nicht. Für diese Tasten entfällt auch
+die Befehlsansage; die Buchstaben gehen nicht in die Zeichen- oder Wortansage ein.
+Tasteneingaben werden weder verschluckt noch simuliert oder aufgezeichnet.</p>
+<p>Strg links oder rechts bleibt unverändert. HaulCue leert damit seine eigene
+Warteschlange und stoppt NVDA. Die zehn HaulCue-Abfragekombinationen bleiben
+unverändert. Andere Tasten, Kombinationen mit Zusatztasten, NVDA-Eingabehilfe,
+Schlafmodus und andere Programme behalten ihr normales Verhalten.</p>
+<p>Ausnahme beim Zeichen-/Wortecho: NVDA liefert dem Zeichenereignis keine
+Information über die ursprünglichen Zusatztasten. Auch W/A/S/D, die mit
+Umschalt oder Feststelltaste eingegeben wurden, werden daher nicht einzeln
+vorgelesen oder in die Wortansage aufgenommen. Die Sprachunterbrechungswirkung
+der modifizierten Tastenkombination selbst wird nicht verändert.</p>
+<p>Der Schutz gilt für NVDA-Sprache unabhängig von ihrer Herkunft, nicht nur für
+HaulCue. Er gilt auch in ETS2-Menüs, solange ETS2 fokussiert ist. Er schützt nicht
+gegen neue Fokusmeldungen, andere Erweiterungen oder ausdrücklich neue Abfragen.
+In ETS2 eingegebene W/A/S/D-Buchstaben werden weiterhin eingegeben, aber nicht
+einzeln vorgelesen. Es gibt keine Menü-Zugänglichkeitszusage.</p>
+<h2>Installation und Entfernung</h2>
+<p>Ab Version 0.1.0-dev.2 meldet ein lokales, an den NVDA-Prozess gebundenes
+Windows-Ereignis den abgeschlossenen NVDA-Start an HaulCue. Es enthält keine
+Fahrdaten und verändert keine Sprache oder Eingabe. Auf dem sicheren Desktop
+wird kein Signal veröffentlicht. Nach Installation, Aktualisierung oder Neuladen
+der Erweiterung NVDA vollständig neu starten. Ohne aktive Erweiterung kann
+der neue HaulCue-Startstand nicht starten; bloße Controller-Erreichbarkeit genügt nicht.</p>
+<p>Vor Installation die tatsächlich verwendete portable NVDA-Konfiguration
+sichern. In dieser NVDA-Instanz das Menü mit NVDA+N öffnen, unter Extras den
+Add-on-Store beziehungsweise Erweiterungsmanager öffnen und das lokale Paket
+über „Aus externer Quelle installieren“ auswählen. Ungeprüfte Kompatibilität
+nicht erzwingen. Ein vorhandenes anderes ETS2-AppModule zuerst prüfen lassen.</p>
+<p>NVDA erst nach bewusster Bestätigung neu starten, nicht während der Fahrt.
+HaulCue und die ETS2-Plugin-DLL werden nicht ersetzt. Zum Rückgängigmachen die
+Erweiterung im selben Manager deaktivieren oder entfernen und NVDA neu starten.
+Keine globalen NVDA-Einstellungen werden verändert.</p>
+<h2>Sicherer Test</h2>
+<ol>
+<li>ETS2 laden und im Stand eine längere HaulCue-Abfrage mit
+Strg+Umschalt+Windows+U starten. Die Zusatztasten danach loslassen.</li>
+<li>Pfeiltasten und WASD einzeln, gehalten und schnell nacheinander prüfen.
+Die Ansage soll weiterlaufen. Fahrwirkung nur an sicherer Stelle testen.</li>
+<li>Mit Strg links und rechts die Ansage stoppen; keine alte Meldung darf nachlaufen.
+Anschließend G sowie eine schnelle U–G-Abfrage testen.</li>
+<li>Mit Alt+Tab aus ETS2 wechseln: NVDA muss sich außerhalb des Spiels normal
+verhalten. Mit aktivierter Eingabehilfe müssen Fahrtasten wieder beschrieben werden.</li>
+<li>Sperrbildschirm und Rückkehr wie beim bisherigen HaulCue-Test prüfen.
+Nach Deaktivieren und NVDA-Neustart muss das bisherige Verhalten wieder gelten.</li>
+</ol>
+<p>Bei unerwartetem Verhalten: nicht weiterfahren, Erweiterung deaktivieren.</p>
+<h2>Lizenz</h2>
+<p>Open Source unter der MIT-Lizenz; der Text liegt dem Paket als LICENSE.txt bei.</p>
+</html>

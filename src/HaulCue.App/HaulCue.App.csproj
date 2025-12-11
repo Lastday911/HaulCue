@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>HaulCue</AssemblyName>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HaulCue.Core\HaulCue.Core.csproj" />
+    <ProjectReference Include="..\HaulCue.Telemetry\HaulCue.Telemetry.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('..\..\.third-party\nvda-controller-client\2026.2\x64\nvdaControllerClient.dll')">
+    <Content Include="..\..\.third-party\nvda-controller-client\2026.2\x64\nvdaControllerClient.dll"
+             Link="nvdaControllerClient.dll"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\.third-party\nvda-controller-client\2026.2\license.txt"
+             Link="NVDA-Controller-Client-LGPL-2.1.txt"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\..\THIRD-PARTY-NOTICES.md"
+             Link="THIRD-PARTY-NOTICES.md"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\installation\*.md"
+             Link="docs\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\hotkeys.*.md"
+             Link="docs\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\configuration.*.md"
+             Link="docs\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\..\docs\diagnostics.*.md" Link="docs\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

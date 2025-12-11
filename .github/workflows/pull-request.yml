@@ -1,0 +1,183 @@
+name: Pull request quality gates
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  nvda-addon:
+    name: nvda-addon
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned Python for isolated add-on tests
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13.15'
+          architecture: x64
+      - name: Build NVDA add-on without installing it
+        shell: pwsh
+        run: ./scripts/Build-NvdaAddon.ps1
+      - name: Test add-on policy and reproducible package without live NVDA
+        run: python -B -m unittest discover -s tests/nvda -v
+
+  managed-build-test:
+    name: managed-build-test
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          dotnet-version: 10.0.400
+      - name: Acquire pinned NVDA Controller Client
+        shell: pwsh
+        run: ./scripts/Acquire-ThirdParty.ps1 -Dependency nvda-controller-client
+      - name: Restore locked packages
+        run: dotnet restore HaulCue.sln --locked-mode --nologo -p:Platform=x64
+      - name: Restore locked self-contained application
+        run: dotnet restore src/HaulCue.App/HaulCue.App.csproj --runtime win-x64 --locked-mode --nologo -p:Platform=x64 -p:SelfContained=true
+      - name: Build managed projects
+        run: dotnet build HaulCue.sln --configuration Release --no-restore --nologo -p:Platform=x64 -p:ContinuousIntegrationBuild=true
+      - name: Publish self-contained x64 application
+        run: dotnet publish src/HaulCue.App/HaulCue.App.csproj --configuration Release --runtime win-x64 --no-restore --nologo -p:Platform=x64 -p:ContinuousIntegrationBuild=true --self-contained true --output out/publish/haulcue
+      - name: Verify NVDA runtime distribution
+        shell: pwsh
+        run: ./scripts/Test-NvdaDistribution.ps1 -PackagePath out/publish/haulcue
+      - name: Verify self-contained package contents
+        shell: pwsh
+        run: ./scripts/Test-PackageContents.ps1 -PackagePath out/publish/haulcue
+      - name: Test managed seams and collect coverage
+        run: dotnet test HaulCue.sln --configuration Release --no-build --no-restore --nologo -p:Platform=x64 -p:ContinuousIntegrationBuild=true --collect:"XPlat Code Coverage" --logger trx --results-directory artifacts/TestResults
+      - name: Upload managed-coverage
+        if: ${{ always() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: managed-coverage
+          path: |
+            artifacts/TestResults/**/*.cobertura.xml
+            artifacts/TestResults/**/*.trx
+          if-no-files-found: error
+
+  native-build-test:
+    name: native-build-test
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Acquire pinned SCS Telemetry SDK
+        shell: pwsh
+        run: ./scripts/Acquire-ThirdParty.ps1 -Dependency scs-telemetry-sdk
+      - name: Configure native Release build
+        run: cmake --preset vs2022-x64-release --fresh
+      - name: Build native code with warnings as errors
+        run: cmake --build --preset vs2022-x64-release
+      - name: Run native tests
+        run: ctest --preset vs2022-x64-release
+
+  format:
+    name: format
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          dotnet-version: 10.0.400
+      - name: Restore locked packages
+        run: dotnet restore HaulCue.sln --locked-mode --nologo -p:Platform=x64
+      - name: Verify managed formatting
+        run: dotnet format HaulCue.sln --no-restore --verify-no-changes --verbosity diagnostic
+
+  warnings:
+    name: warnings
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          dotnet-version: 10.0.400
+      - name: Restore locked packages
+        run: dotnet restore HaulCue.sln --locked-mode --nologo -p:Platform=x64
+      - name: Reject managed warnings
+        run: dotnet build HaulCue.sln --configuration Debug --no-restore --nologo -warnaserror -p:Platform=x64 -p:TreatWarningsAsErrors=true -p:ContinuousIntegrationBuild=true
+
+  third-party-licenses:
+    name: third-party-licenses
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify pinned dependency and license hashes without network access
+        shell: pwsh
+        run: ./scripts/Test-ThirdPartyCompliance.ps1
+      - name: Test safe third-party acquisition behavior with local fixtures
+        shell: pwsh
+        run: ./tests/scripts/Acquire-ThirdParty.Tests.ps1
+      - name: Test the compliance gate
+        shell: pwsh
+        run: ./tests/scripts/Test-ThirdPartyCompliance.Tests.ps1
+      - name: Test NVDA runtime distribution gate
+        shell: pwsh
+        run: ./tests/scripts/Test-NvdaDistribution.Tests.ps1
+      - name: Test package exclusion of unused third-party files
+        shell: pwsh
+        run: ./tests/scripts/Test-PackageContents.Tests.ps1
+      - name: Test pull-request workflow security contract
+        shell: pwsh
+        run: ./tests/scripts/PullRequestWorkflow.Tests.ps1
+      - name: Reject local diagnostics and renamed recordings
+        shell: pwsh
+        run: ./scripts/Test-DiagnosticPrivacy.ps1
+      - name: Test diagnostic privacy gate
+        shell: pwsh
+        run: ./tests/scripts/DiagnosticPrivacy.Tests.ps1
+      - name: Test archive manifests and exclusions
+        shell: pwsh
+        run: ./tests/scripts/PortableArchive.Tests.ps1
+      - name: Test verified latest deployment without live applications
+        shell: pwsh
+        run: ./tests/scripts/LocalDeployment.Tests.ps1
+      - name: Test offline documentation links
+        shell: pwsh
+        run: ./tests/scripts/Documentation.Tests.ps1
+
+  protocol-fixture:
+    name: protocol-fixture
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68
+        with:
+          dotnet-version: 10.0.400
+      - name: Restore locked packages
+        run: dotnet restore tests/HaulCue.Protocol.Tests/HaulCue.Protocol.Tests.csproj --locked-mode --nologo -p:Platform=x64
+      - name: Test the fixed protocol fixture seam
+        run: dotnet test tests/HaulCue.Protocol.Tests/HaulCue.Protocol.Tests.csproj --configuration Release --no-restore --nologo -p:Platform=x64 --filter FullyQualifiedName~ProtocolFixtureSmokeTests

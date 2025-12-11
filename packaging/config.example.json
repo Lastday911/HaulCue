@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "language": "auto",
+  "units": "metric",
+  "nvdaPortablePath": "NVDA/nvda.exe",
+  "hotkeys": {
+    "shortStatus": "Ctrl+Shift+Win+S",
+    "fullStatus": "Ctrl+Shift+Win+U",
+    "speed": "Ctrl+Shift+Win+G",
+    "navigation": "Ctrl+Shift+Win+N",
+    "job": "Ctrl+Shift+Win+J",
+    "fuel": "Ctrl+Shift+Win+F",
+    "damage": "Ctrl+Shift+Win+D",
+    "vehicle": "Ctrl+Shift+Win+V",
+    "trailers": "Ctrl+Shift+Win+A",
+    "distance": "Ctrl+Shift+Win+K"
+  },
+  "diagnostics": { "includeNames": false },
+  "thresholds": { "fuelPercent": [20, 10, 5], "wearPercent": [5, 10, 25, 50] }
+}
