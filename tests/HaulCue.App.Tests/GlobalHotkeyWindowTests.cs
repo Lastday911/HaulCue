@@ -59,9 +59,9 @@ public sealed class GlobalHotkeyWindowTests
             (_, id) => { released.Add(id); return true; }, () => 0);
         try
         {
-            Assert.Equal(10, registrations.Count);
+            Assert.Equal(12, registrations.Count);
             Assert.All(registrations, registration => Assert.Equal(0x400Eu, registration.Modifiers));
-            Assert.Equal("SUGNJFDVAK", new string(registrations.Select(r => (char)r.Key).ToArray()));
+            Assert.Equal("SUGNJFDVAKRZ", new string(registrations.Select(r => (char)r.Key).ToArray()));
             foreach (var registration in registrations)
                 SendMessage(window.Handle, 0x312, registration.Id, 0);
             SendMessage(window.Handle, 0x312, 9999, 0);

@@ -1,8 +1,14 @@
-# HaulCue Shared-Memory-Telemetrieprotokoll 1.0
+# HaulCue Shared-Memory-Telemetrieprotokoll 1.1
 
 Status: normativ  
 Mapping: `Local\HaulCue.Telemetry.v1`  
-Protokollversion: Major 1, Minor 0
+Protokollversion: Major 1, Minor 1
+
+Minor 1 ist rein additiv: Er belegt 64 Bytes des bisher reservierten
+Snapshot-Endes mit dem Weltblock (Abschnitt 4.3) und definiert die
+Gültigkeitsbits 31 und 32. Alle Größen und alle Offsets aus 1.0 sind
+unverändert. Wo dieses Dokument „in 1.0 null“ sagt, gilt das auch für 1.1,
+sofern Abschnitt 4.3 nichts anderes festlegt.
 
 Diese Spezifikation ist der sprachneutrale Datenvertrag zwischen dem nativen
 SCS-Plugin und der verwalteten HaulCue-Anwendung. Die C++-Deklarationen in
@@ -124,7 +130,8 @@ am Ende Erweiterungsraum.
 | neun lange UTF-8-Felder | 768 | 1188 |
 | reserviert vor Anhängern | 1956 | 92 |
 | Anhängerarray | 2048 | 10 × 512 |
-| reserviertes Ende | 7168 | 1024 |
+| Weltblock (ab Minor 1) | 7168 | 64 |
+| reserviertes Ende | 7232 | 960 |
 
 ### 4.1 Präfix
 
@@ -156,7 +163,9 @@ Kraftstoffmenge, 9 Tankkapazität, 10 Durchschnittsverbrauch, 11 Reichweite,
 20 Motorverschleiß, 21 Getriebeverschleiß, 22 Kabinenverschleiß, 23
 Fahrgestellverschleiß, 24 Radverschleiß, 25 Zustandsbits, 26
 Fahrzeuganzeigen, 27 LKW-Kilometerstand, 28 LKW-Identität, 29 Profilsitzung
-und 30 Anhängerliste.
+und 30 Anhängerliste. Ab Minor 1 kommen hinzu: 31 Weltposition und
+-orientierung, 32 Pausen-Restzeit. Ein Writer 1.0 setzt diese beiden Bits nie;
+ein Leser wertet sie nur aus, wenn der Header mindestens Minor 1 ankündigt.
 
 `state_low` definiert: Bit 0 Spiel pausiert, 1 Auftrag aktiv, 2 Motor an, 3
 Elektrik an, 4 Tempomat aktiv, 5 Feststellbremse, 6 Motorbremse, 7 Retarder
@@ -191,6 +200,40 @@ Begleitanwendung berechnet.
 Die langen UTF-8-Felder stehen in dieser Reihenfolge: LKW-ID Offset 768,
 Hersteller 900, Modell 1032, Kennzeichen 1164, Frachtname 1296, Quellstadt
 1428, Quellfirma 1560, Zielstadt 1692 und Zielfirma 1824.
+
+### 4.3 Weltblock (ab Minor 1)
+
+Der Weltblock beginnt bei Snapshot-Offset 7168 und ist 64 Bytes groß. Offsets
+sind relativ zum Block.
+
+| Offset | Typ | Feld |
+|---:|---|---|
+| 0 | f64 | Position X in Kartenmetern, nach Osten |
+| 8 | f64 | Position Y in Kartenmetern, nach oben |
+| 16 | f64 | Position Z in Kartenmetern, nach Süden |
+| 24 | f32 | Heading in Umdrehungen |
+| 28 | f32 | Pitch in Umdrehungen |
+| 32 | f32 | Roll in Umdrehungen |
+| 36 | i32 | Spielminuten bis zur nächsten nötigen Ruhepause |
+| 40 | 24 Bytes | reserviert, null |
+
+Die Felder 0 bis 35 stammen unverändert aus dem offiziellen SCS-Kanal
+`truck.world.placement` und stehen gemeinsam unter Gültigkeitsbit 31. Das
+Heading läuft gegen den Uhrzeigersinn von oben gesehen: 0 ist Norden, 0,25
+Westen, 0,5 Süden und 0,75 Osten. Die Position ist keine geografische
+Koordinate.
+
+Der Writer übernimmt eine Platzierung nur vollständig: Ist einer der sechs
+Werte nicht endlich, bleibt der letzte gültige Inhalt stehen und Bit 31 wird
+gelöscht. Der Leser lehnt zusätzlich ein Heading außerhalb von 0 bis 1 ab und
+meldet genau 1 als 0.
+
+Feld 36 stammt aus dem offiziellen Kanal `rest.stop` und steht unter
+Gültigkeitsbit 32. Der Wert ist vorzeichenbehaftet und nennt eine Dauer, keinen
+Ort. Bei abgeschalteter Müdigkeitssimulation darf das Spiel den Wert weglassen.
+
+Bietet ein Spielstand einen der beiden Kanäle nicht an, bleibt nur das
+jeweilige Bit null; alle übrigen Daten bleiben verfügbar.
 
 ## 5. UTF-8-Felder
 
@@ -309,8 +352,9 @@ Ein Leser prüft mit überlaufsicherer Arithmetik in dieser Reihenfolge:
    vorhanden; Magic und Major werden noch vor fachlichen Feldern geprüft.
 2. Unbekannte Major-Versionen werden strikt abgelehnt. Aus ihnen werden weder
    Snapshot noch Ring gelesen.
-3. Für exakt 1.0 müssen Header-, Snapshot-, Ereignis- und Framegrößen sowie
-   Offsets exakt den Tabellen entsprechen.
+3. Für jede dem Leser bekannte Minor-Version (1.0 und 1.1) müssen Header-,
+   Snapshot-, Ereignis- und Framegrößen sowie Offsets exakt den Tabellen
+   entsprechen.
 4. Eine neuere Minor-Version derselben Major darf nur additiv erweitern. Die
    bekannten Headerfelder bis Offset 151, alle bekannten Snapshot-Offsets und
    die bekannten 256 Ereignisbytes bleiben unverändert. `header_size` muss
@@ -324,12 +368,16 @@ Ein Leser prüft mit überlaufsicherer Arithmetik in dieser Reihenfolge:
    ignoriert.
 6. Ein älterer als der kleinste unterstützte Minor wird abgelehnt. Für Major 1
    ist 0 der kleinste bekannte Minor.
+7. Ein Leser 1.1 liest einen Writer 1.0 ohne Weltblock: Position, Orientierung
+   und Pausen-Restzeit sind dann „nicht verfügbar“. Ein Leser 1.0 liest einen
+   Writer 1.1 nach Regel 5 und ignoriert die neuen Bits und Bytes.
 
 Der 1.x-Leser begrenzt eine angekündigte Mappinggröße aus Ressourcenschutz auf
 ein MiB. Größere Frames werden als inkompatibel abgelehnt, auch wenn ihre
 Bereiche ansonsten additiv aufgebaut wären.
 
-Der Writer 1.0 veröffentlicht ausschließlich das exakte 1.0-Layout. Jede
+Der Writer 1.0 veröffentlicht ausschließlich das exakte 1.0-Layout, der Writer
+1.1 dasselbe Layout mit Weltblock und den Bits 31 und 32. Jede
 inkompatible Bedeutungsänderung, Offsetverschiebung, Skalartypänderung oder
 Wiederverwendung eines bestehenden Bits erfordert eine neue Major-Version.
 Additive Felder in reserviertem Tailspace, neue bislang reservierte Bits oder
@@ -343,4 +391,5 @@ Er schreibt nur in privaten Zustand beziehungsweise das Mapping und erhöht bei
 Fehlern die oben definierten Zähler. Das Protokoll enthält keine Cloud-ID und
 keinen Uploadpfad. Namen und Kennzeichen bleiben ausschließlich lokal; spätere
 Diagnoseaufzeichnungen entscheiden getrennt, ob sie solche Textfelder
-redigieren.
+redigieren. Die Weltposition ist ein Fahrverlauf; Diagnoseaufzeichnungen
+enthalten sie nur mit der eigenen Option `diagnostics.includePosition`.

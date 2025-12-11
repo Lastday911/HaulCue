@@ -6,17 +6,22 @@
 <p>Pre-release build for NVDA 2026.2; not yet fully tested in the real game.
 This extension is not an ETS2 plug-in and does not replace HaulCue.</p>
 <h2>Behaviour</h2>
-<p>While ETS2 has focus, the four plain arrow keys and W, A, S, D do not cancel
-NVDA speech. Command-key reporting is also disabled for those gestures; driving
-letters do not enter character or word echo. Keys are never consumed, simulated
+<p>Starting with 0.1.0-dev.3, no key cancels NVDA speech while ETS2 has focus,
+except Ctrl. This covers every game key, also together with Shift, Alt or the
+Windows key. An announcement the driver has to act on therefore runs to its end
+even while indicating, shifting or braking. Keys are never consumed, simulated
 or recorded.</p>
-<p>Left and right Ctrl are unchanged. HaulCue uses Ctrl to clear its own queue
-and stop NVDA. Its ten query shortcuts are unchanged. Other keys, modified
-combinations, input help, sleep mode and other applications retain normal behaviour.</p>
+<p>For the four plain arrow keys and W, A, S, D, command-key reporting stays
+disabled as before, and these letters do not enter character or word echo. For
+all other keys command and character echo are unchanged and are queued behind
+the running speech.</p>
+<p>Left and right Ctrl still stop speech, alone and in any combination. HaulCue
+uses Ctrl to clear its own queue and stop NVDA. The HaulCue query shortcuts
+contain Ctrl and therefore interrupt as before. Keys bound to an NVDA command,
+input help, sleep mode and other applications retain normal behaviour.</p>
 <p>Character/word echo exception: NVDA's typed-character event carries no
 original modifier information. W/A/S/D entered using Shift or Caps Lock are
-therefore also excluded from character and word echo. The speech-cancellation
-effect of the modified gesture itself is unchanged.</p>
+therefore also excluded from character and word echo.</p>
 <p>The protection applies to NVDA speech from any source, not exclusively HaulCue.
 It also applies in ETS2 menus while the game has focus. New focus announcements,
 other add-ons or explicit new queries can still interrupt speech. W/A/S/D remain
@@ -41,8 +46,9 @@ settings are changed.</p>
 <ol>
 <li>Load ETS2 and, while stationary, request the long HaulCue status with
 Ctrl+Shift+Windows+U. Release the modifiers afterwards.</li>
-<li>Check each arrow and WASD key, held keys and fast sequences. Speech should
-continue. Test the actual driving response only in a safe location.</li>
+<li>Check each arrow and WASD key, held keys and fast sequences, then other game
+keys such as Space, Enter and the indicators. Speech should continue. Test the
+actual driving response only in a safe location.</li>
 <li>Stop using each Ctrl key: no old speech should resume. Then check G and rapid
 U–G queries.</li>
 <li>Alt+Tab away: normal NVDA behaviour must return outside ETS2. With input help

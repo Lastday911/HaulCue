@@ -104,6 +104,13 @@ public static class ProtocolFrameReader
         var validity = (SnapshotValidity)ReadU64(
             frame,
             TelemetryProtocolV1.HeaderSnapshotValidityLowOffset);
+        if (foundVersion.Minor < 1)
+        {
+            // Minor 1 introduced these bits. Protocol 1.0 reserved them, so a 1.0
+            // writer cannot vouch for the bytes they would describe.
+            validity &= ~(SnapshotValidity.WorldPlacement | SnapshotValidity.RestStop);
+        }
+
         var game = (TelemetryGameId)ReadU16(
             frame,
             snapshotOffset + TelemetryProtocolV1.SnapshotGameIdOffset);
@@ -137,7 +144,15 @@ public static class ProtocolFrameReader
             Wear: ReadWear(frame, snapshotOffset, validity),
             Vehicle: ReadVehicle(frame, snapshotOffset, validity, snapshotState),
             TruckIdentity: ReadTruckIdentity(frame, snapshotOffset, validity),
-            Trailers: ReadTrailers(frame, snapshotOffset, validity));
+            Trailers: ReadTrailers(frame, snapshotOffset, validity),
+            World: ReadWorld(frame, snapshotOffset, validity),
+            MinutesUntilRest: OptionalI32(
+                frame,
+                snapshotOffset
+                    + TelemetryProtocolV1.SnapshotWorldOffset
+                    + TelemetryProtocolV1.WorldRestStopMinutesOffset,
+                validity,
+                SnapshotValidity.RestStop));
         ulong? profileSessionId = (validity & SnapshotValidity.ProfileSession) != 0
             ? ReadU64(
                 frame,
@@ -331,6 +346,32 @@ public static class ProtocolFrameReader
             OptionalFinite(frame, offset + TelemetryProtocolV1.NavigationRemainingTimeOffset, validity, SnapshotValidity.NavigationTime, nonnegative: true),
             OptionalFinite(frame, offset + TelemetryProtocolV1.NavigationSpeedLimitOffset, validity, SnapshotValidity.NavigationSpeedLimit, nonnegative: true),
             OptionalFinite(frame, offset + TelemetryProtocolV1.NavigationPlannedDistanceOffset, validity, SnapshotValidity.JobSchedule, nonnegative: true));
+    }
+
+    private static WorldPlacementTelemetry? ReadWorld(
+        ReadOnlySpan<byte> frame,
+        int snapshotOffset,
+        SnapshotValidity validity)
+    {
+        if ((validity & SnapshotValidity.WorldPlacement) == 0)
+        {
+            return null;
+        }
+
+        var offset = snapshotOffset + TelemetryProtocolV1.SnapshotWorldOffset;
+        var x = ReadF64(frame, offset + TelemetryProtocolV1.WorldPositionXOffset);
+        var y = ReadF64(frame, offset + TelemetryProtocolV1.WorldPositionYOffset);
+        var z = ReadF64(frame, offset + TelemetryProtocolV1.WorldPositionZOffset);
+        double heading = ReadF32(frame, offset + TelemetryProtocolV1.WorldHeadingOffset);
+
+        // A position that is only partly usable must not place the truck somewhere else.
+        if (!double.IsFinite(x) || !double.IsFinite(y) || !double.IsFinite(z)
+            || !double.IsFinite(heading) || heading is < 0 or > 1)
+        {
+            return null;
+        }
+
+        return new WorldPlacementTelemetry(x, y, z, heading == 1 ? 0 : heading);
     }
 
     private static JobTelemetry ReadJob(
@@ -636,7 +677,9 @@ public static class ProtocolFrameReader
             return false;
         }
 
-        if (minor == 0
+        // Every minor this reader knows publishes the exact known layout.
+        var knownMinor = minor <= TelemetryProtocolV1.MinorVersion;
+        if (knownMinor
             && (headerSize != TelemetryProtocolV1.HeaderSize
                 || frameSize != TelemetryProtocolV1.FrameSize
                 || announcedSnapshotOffset != TelemetryProtocolV1.SnapshotOffset
@@ -652,7 +695,7 @@ public static class ProtocolFrameReader
         var structureSize = ReadU32(
             frame,
             snapshotOffset + TelemetryProtocolV1.SnapshotStructureSizeOffset);
-        if ((minor == 0 && structureSize != TelemetryProtocolV1.SnapshotSize)
+        if ((knownMinor && structureSize != TelemetryProtocolV1.SnapshotSize)
             || structureSize < TelemetryProtocolV1.SnapshotSize
             || structureSize > snapshotSize)
         {
@@ -717,7 +760,7 @@ public static class ProtocolFrameReader
             var structureSize = ReadU32(
                 frame,
                 recordOffset + TelemetryProtocolV1.EventStructureSizeOffset);
-            if ((minor == 0 && structureSize != TelemetryProtocolV1.EventRecordSize)
+            if ((minor <= TelemetryProtocolV1.MinorVersion && structureSize != TelemetryProtocolV1.EventRecordSize)
                 || structureSize < TelemetryProtocolV1.EventRecordSize
                 || structureSize > eventSize)
             {
@@ -760,6 +803,9 @@ public static class ProtocolFrameReader
 
     private static long ReadI64(ReadOnlySpan<byte> frame, int offset)
         => BinaryPrimitives.ReadInt64LittleEndian(frame[offset..]);
+
+    private static float ReadF32(ReadOnlySpan<byte> frame, int offset)
+        => BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(frame[offset..]));
 
     private static double ReadF64(ReadOnlySpan<byte> frame, int offset)
         => BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(frame[offset..]));

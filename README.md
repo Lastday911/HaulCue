@@ -19,12 +19,13 @@ die Sprache kurz unterbrechen. NVDA wird beim Beenden von HaulCue nicht beendet.
    installieren. Nur beim Kopieren in geschützte Spielordner kann UAC nötig sein.
 3. Die vorbereitete portable NVDA-Kopie in der [Konfiguration](docs/configuration.de.md)
    hinterlegen. Keine automatische NVDA- oder Add-on-Installation.
-4. HaulCue.exe normal starten, ETS2-Profil und Fahrt laden.
+4. HaulCue.exe normal starten, ETS2-Profil und Fahrt laden. Im HaulCue-Fenster
+   sind alle Abfragen und Einstellungen per Klick erreichbar.
 5. Strg+Umschalt+Windows+G liest Fahrtwerte; Strg allein stoppt Sprache.
 
-Alle zehn [Abfragekürzel](docs/hotkeys.de.md), DE/EN, metrische/imperiale Einheiten,
+Alle zwölf [Abfragekürzel](docs/hotkeys.de.md), DE/EN, metrische/imperiale Einheiten,
 Kraftstoff-/Verschleißwarnungen und Auftragsereignisse sind implementiert.
-Weitere Hinweise: [Tray und Diagnose](docs/diagnostics.de.md),
+Weitere Hinweise: [Fenster, Tray und Diagnose](docs/diagnostics.de.md),
 [Datenschutz](docs/privacy.de.md), [Grenzen und Versionsstand](docs/compatibility.de.md),
 [Lizenzen](docs/licenses.de.md), [Bauen aus dem Quellcode](docs/build.md).
 
@@ -37,7 +38,7 @@ und Braille sind ausgeschlossen. Gewöhnliche Mods erhalten keine Garantie.
 Manuelle neue Abfragen und Strg können auch NVDA-Sprache anderer Programme stoppen.
 Spielnamen können trotz anderer HaulCue-Sprache in der Spielsprache erscheinen.
 Automatische Meldungen dürfen ETS2 nie den Fokus nehmen; bewusst geöffnete
-Tray-Aktionen dürfen den Fokus wechseln.
+Fenster und Tray-Aktionen dürfen den Fokus wechseln.
 
 HaulCue ist unabhängig von SCS Software. Der [SCS-Hinweis](docs/legal/scs-unabhaengigkeit-und-kompatibilitaet.de.md)
 beschreibt das Verhältnis zum Spiel.

@@ -6,6 +6,12 @@ public enum MessagePriority
     Manual,
     ConnectionOrJob,
     Automatic,
+
+    // An automatic announcement the driver has to act on within seconds, such as
+    // an entry ahead. It never cuts off other speech, and once it is being spoken
+    // only an explicit query or the stop gesture cuts it off; warnings and
+    // connection messages wait until it has ended.
+    Guidance,
 }
 
 public enum HotkeyCommand
@@ -21,6 +27,8 @@ public enum HotkeyCommand
     Vehicle,
     Trailers,
     Distance,
+    ServicesAhead,
+    NearestRoad,
 }
 
 public sealed record Announcement(MessagePriority Priority, string Text);

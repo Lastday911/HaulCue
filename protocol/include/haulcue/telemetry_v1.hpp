@@ -11,7 +11,7 @@ inline constexpr wchar_t mapping_name[] = L"Local\\HaulCue.Telemetry.v1";
 inline constexpr std::array<std::uint8_t, 8> magic = {'H', 'A', 'U', 'L', 'C', 'U', 'E', 0};
 
 inline constexpr std::uint16_t major_version = 1;
-inline constexpr std::uint16_t minor_version = 0;
+inline constexpr std::uint16_t minor_version = 1;
 inline constexpr std::uint32_t header_size = 256;
 inline constexpr std::uint32_t snapshot_offset = 256;
 inline constexpr std::uint32_t snapshot_size = 8192;
@@ -83,6 +83,8 @@ enum class snapshot_validity : std::uint64_t
     truck_identity = 1ULL << 28U,
     profile_session = 1ULL << 29U,
     trailer_list = 1ULL << 30U,
+    world_placement = 1ULL << 31U,
+    rest_stop = 1ULL << 32U,
 };
 
 enum class snapshot_state : std::uint64_t
@@ -298,6 +300,18 @@ struct odometer_block final
     std::array<std::uint8_t, 56> reserved;
 };
 
+struct world_block final
+{
+    double position_x_metres;
+    double position_y_metres;
+    double position_z_metres;
+    float heading_turns;
+    float pitch_turns;
+    float roll_turns;
+    std::int32_t rest_stop_minutes;
+    std::array<std::uint8_t, 24> reserved;
+};
+
 struct trailer_record final
 {
     std::uint32_t structure_bytes;
@@ -341,7 +355,8 @@ struct telemetry_snapshot final
     utf8_long destination_company;
     std::array<std::uint8_t, 92> reserved_before_trailers;
     std::array<trailer_record, trailer_capacity> trailers;
-    std::array<std::uint8_t, 1024> reserved_tail;
+    world_block world;
+    std::array<std::uint8_t, 960> reserved_tail;
 };
 
 struct event_record final
@@ -463,6 +478,15 @@ static_assert(offsetof(vehicle_indicators_block, water_temperature_celsius) == 4
 static_assert(offsetof(vehicle_indicators_block, battery_voltage) == 56);
 static_assert(sizeof(odometer_block) == 64);
 static_assert(offsetof(odometer_block, truck_odometer_metres) == 0);
+static_assert(sizeof(world_block) == 64);
+static_assert(offsetof(world_block, position_x_metres) == 0);
+static_assert(offsetof(world_block, position_y_metres) == 8);
+static_assert(offsetof(world_block, position_z_metres) == 16);
+static_assert(offsetof(world_block, heading_turns) == 24);
+static_assert(offsetof(world_block, pitch_turns) == 28);
+static_assert(offsetof(world_block, roll_turns) == 32);
+static_assert(offsetof(world_block, rest_stop_minutes) == 36);
+static_assert(offsetof(world_block, reserved) == 40);
 static_assert(sizeof(trailer_record) == 512);
 static_assert(offsetof(trailer_record, structure_bytes) == 0);
 static_assert(offsetof(trailer_record, index) == 4);
@@ -488,6 +512,8 @@ static_assert(offsetof(telemetry_snapshot, vehicle_indicators) == 576);
 static_assert(offsetof(telemetry_snapshot, odometer) == 704);
 static_assert(offsetof(telemetry_snapshot, truck_id) == 768);
 static_assert(offsetof(telemetry_snapshot, trailers) == 2048);
+static_assert(offsetof(telemetry_snapshot, world) == 7168);
+static_assert(offsetof(telemetry_snapshot, reserved_tail) == 7232);
 static_assert(sizeof(telemetry_snapshot) == snapshot_size);
 static_assert(sizeof(event_record) == event_record_size);
 static_assert(offsetof(event_record, structure_bytes) == 0);

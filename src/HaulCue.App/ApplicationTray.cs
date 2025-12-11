@@ -2,7 +2,7 @@ using HaulCue.Core;
 
 namespace HaulCue.App;
 
-internal enum TrayCommand { ConnectionStatus, TestNvda, OpenConfiguration, OpenLogs, ToggleRecording, About, Restart, Exit, ShowMessages }
+internal enum TrayCommand { ConnectionStatus, TestNvda, OpenConfiguration, OpenLogs, ToggleRecording, About, Restart, Exit, ShowMessages, OpenWindow, OpenSettings, OpenRecordings, ImportMap }
 
 internal sealed class ApplicationTray : IDisposable
 {
@@ -18,7 +18,11 @@ internal sealed class ApplicationTray : IDisposable
             e.Cancel = !guard.IsOutputAllowed;
             if (!e.Cancel) RefreshMenu(menu, language, status?.Invoke() ?? TelemetryStatus.Disconnected, recording?.Invoke() ?? false);
         };
-        icon = new NotifyIcon { Text = "HaulCue", Icon = SystemIcons.Application, ContextMenuStrip = menu, Visible = true };
+        icon = new NotifyIcon { Text = "HaulCue", Icon = ApplicationIcon.Value, ContextMenuStrip = menu, Visible = true };
+        icon.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left && guard.IsOutputAllowed) dispatch(TrayCommand.OpenWindow);
+        };
     }
 
     public static ContextMenuStrip CreateMenu(OutputLanguage language, Action<TrayCommand> dispatch, Func<bool>? canDispatch = null)
@@ -26,6 +30,10 @@ internal sealed class ApplicationTray : IDisposable
         var menu = new ContextMenuStrip { AccessibleName = "HaulCue", RenderMode = ToolStripRenderMode.System };
         var english = language == OutputLanguage.English;
         bool closing = false;
+        Add(TrayCommand.OpenWindow, english ? "&Open HaulCue" : "&HaulCue öffnen");
+        menu.Items[0].Font = new Font(menu.Font, FontStyle.Bold); // What a click on the icon does.
+        Add(TrayCommand.OpenSettings, english ? "S&ettings" : "&Einstellungen");
+        menu.Items.Add(new ToolStripSeparator());
         Add(TrayCommand.ConnectionStatus, StatusText(language, TelemetryStatus.Disconnected));
         Add(TrayCommand.TestNvda, english ? "&Test NVDA" : "NVDA &testen");
         Add(TrayCommand.ShowMessages, english ? "Show &messages" : "&Meldungen anzeigen");

@@ -32,6 +32,23 @@ public sealed class MessageHistoryTests
         Assert.Equal("", history.Read());
     }
 
+    [Fact]
+    public void Latest_message_changes_its_version_when_added_or_cleared()
+    {
+        var guard = new Guard();
+        var history = new MessageHistory(guard);
+        var empty = history.Latest();
+        history.Add("eins");
+        history.Add("zwei");
+        var latest = history.Latest();
+        Assert.Equal("zwei", latest.Text);
+        Assert.NotEqual(empty.Version, latest.Version);
+        Assert.Equal(latest, history.Latest());
+        guard.Generation++;
+        Assert.Equal("", history.Latest().Text);
+        Assert.NotEqual(latest.Version, history.Latest().Version);
+    }
+
     private sealed class Guard : IContinuouslyMonitoredOutputGuard
     {
         public bool Allowed { get; set; } = true;

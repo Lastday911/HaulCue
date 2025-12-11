@@ -255,6 +255,45 @@ public sealed class NvdaControllerClientTests
     }
 
     [Fact]
+    public async Task Guidance_speech_uses_synchronous_normal_priority_ssml_until_nvda_finishes()
+    {
+        var native = new RecordingNativeController();
+        var client = new NvdaControllerClient(native);
+
+        var speech = client.SpeakAsync(
+            "Tankstelle <voraus>",
+            MessagePriority.Guidance).AsTask();
+        await native.CriticalSpeechStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // HaulCue must know when the announcement has ended, and it must queue
+        // behind running speech instead of cutting it off.
+        Assert.False(speech.IsCompleted);
+        var ssml = Assert.Single(native.SsmlMessages);
+        Assert.Contains("Tankstelle &lt;voraus&gt;", ssml, StringComparison.Ordinal);
+        Assert.Equal(-1, native.LastSymbolLevel);
+        Assert.Equal(0, native.LastSpeechPriority);
+        Assert.Equal(0, native.LastAsynchronous);
+
+        native.CompleteCriticalSpeech();
+        await speech.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task Cancelling_releases_a_synchronous_guidance_call_as_an_expected_interruption()
+    {
+        var native = new RecordingNativeController();
+        var client = new NvdaControllerClient(native);
+        var speech = client.SpeakAsync(
+            "active guidance",
+            MessagePriority.Guidance).AsTask();
+        await native.CriticalSpeechStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        client.CancelSpeech();
+
+        await speech.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
     public async Task Critical_speech_uses_synchronous_now_ssml_until_nvda_finishes()
     {
         var native = new RecordingNativeController();

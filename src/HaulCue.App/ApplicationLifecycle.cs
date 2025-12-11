@@ -24,6 +24,8 @@ public sealed class ApplicationLifecycle
     private readonly TelemetryRuleEngine _ruleEngine;
     private readonly ConnectionAnnouncements? _connectionAnnouncements;
     private readonly Action<TelemetryUpdate, bool, Func<RuleReplayState>>? _observeDiagnostic;
+    private readonly IServiceMapSource? _serviceMap;
+    private readonly Func<string, bool>? _copyText;
     private readonly object _dispatchGate = new();
     private ulong _manualGeneration;
     private CancellationTokenSource? _queryEpoch;
@@ -35,7 +37,9 @@ public sealed class ApplicationLifecycle
         IOutputGuard? outputGuard = null,
         TelemetryRuleEngine? ruleEngine = null,
         ConnectionAnnouncements? connectionAnnouncements = null,
-        Action<TelemetryUpdate, bool, Func<RuleReplayState>>? observeDiagnostic = null)
+        Action<TelemetryUpdate, bool, Func<RuleReplayState>>? observeDiagnostic = null,
+        IServiceMapSource? serviceMap = null,
+        Func<string, bool>? copyText = null)
     {
         ArgumentNullException.ThrowIfNull(telemetry);
         ArgumentNullException.ThrowIfNull(output);
@@ -50,6 +54,8 @@ public sealed class ApplicationLifecycle
         _ruleEngine = ruleEngine ?? new TelemetryRuleEngine([]);
         _connectionAnnouncements = connectionAnnouncements;
         _observeDiagnostic = observeDiagnostic;
+        _serviceMap = serviceMap;
+        _copyText = copyText;
     }
 
     public async ValueTask RunAsync(
@@ -336,7 +342,8 @@ public sealed class ApplicationLifecycle
         CancellationTokenSource linked;
         lock (_dispatchGate)
         {
-            var message = CommandHandler.Execute(command, _telemetry.Current, _language, _units);
+            // Only the "nearest road" query uses the clipboard; a locked screen never gets here.
+            var message = CommandHandler.Execute(command, _telemetry.Current, _language, _units, _serviceMap, _copyText);
             _manualGeneration++;
             epoch = _queryEpoch?.Token ?? CancellationToken.None;
             linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, epoch);

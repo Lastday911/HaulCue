@@ -85,6 +85,15 @@ internal sealed class GlobalHotkeyWindow : NativeWindow, IDisposable
         }
     }
 
+    /// <summary>Asks Windows whether a combination can be registered, and releases it again at once.</summary>
+    public static bool IsFree(HotkeyChord chord)
+    {
+        const int ProbeId = 0x4842;
+        if (!NativeMethods.RegisterHotKey(IntPtr.Zero, ProbeId, chord.Modifiers | ModifierNoRepeat, chord.VirtualKey)) return false;
+        NativeMethods.UnregisterHotKey(IntPtr.Zero, ProbeId);
+        return true;
+    }
+
     protected override void WndProc(ref Message message)
     {
         if (!disposed && message.Msg == WmHotkey && registered.TryGetValue((int)message.WParam, out var command))

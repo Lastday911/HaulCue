@@ -8,7 +8,7 @@ public sealed class RegisteredQueryTests
     public void Every_registered_query_has_a_domain_answer(OutputLanguage language)
     {
         var snapshot = new TelemetrySnapshot(TelemetryStatus.Live, 1, 20);
-        Assert.Equal(10, HotkeyConfiguration.Definitions.Count);
+        Assert.Equal(12, HotkeyConfiguration.Definitions.Count);
         foreach (var definition in HotkeyConfiguration.Definitions)
         {
             var result = CommandHandler.Execute(definition.Command, snapshot, language);

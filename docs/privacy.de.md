@@ -20,11 +20,22 @@ Die schriftliche Meldungsanzeige hält bis zu 100 Meldungen mit jeweils höchste
 angesagte Spielnamen stehen. Erkanntes Sperren oder Programmende löscht den Verlauf;
 er wird weder in technische Logs geschrieben noch automatisch als Datei gespeichert.
 
-Nur ein bewusster Tray-Befehl startet eine Diagnoseaufnahme. Standardmäßig werden
+Nur ein bewusster Befehl im Fenster oder im Tray startet eine Diagnoseaufnahme. Standardmäßig werden
 sämtliche Telemetrietexte durch pro Aufnahme stabile, zufällig geschlüsselte
 Kennungen ersetzt. Echte Namen erfordern `diagnostics.includeNames: true` und
-Neustart. Auch redigierte Fahrverläufe können persönlich sein. Grenzen und
+Neustart. Die Position des LKW in der Spielwelt wird nur mit
+`diagnostics.includePosition: true` aufgezeichnet. Auch redigierte Fahrverläufe können persönlich sein. Grenzen und
 Löschung: [Diagnose](diagnostics.de.md). Alte Aufnahmen werden nicht automatisch gelöscht.
+
+Der Kartenindex für Tankstellen- und Schlafplatzhinweise entsteht lokal aus den
+installierten Spieldateien und bleibt auf diesem Rechner. HaulCue liest ihn nur
+und überträgt weder ihn noch die Position irgendwohin.
+
+Die Abfrage „Nächste Straße“ legt auf Ihren Tastendruck einen Konsolenbefehl mit
+der Position des LKW in der Spielwelt in die Windows-Zwischenablage und ersetzt
+deren bisherigen Inhalt. Der Eintrag ist so markiert, dass Windows ihn weder in
+den Zwischenablageverlauf aufnimmt noch auf andere Geräte synchronisiert. Andere
+laufende Programme können die Zwischenablage wie immer lesen.
 
 Fehlerberichte nur bewusst teilen, vorher Namen/Pfade/Fahrdaten entfernen.
 Niemals Passwörter, komplette Profile oder ungeprüfte game.log.txt-Dateien posten.

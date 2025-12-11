@@ -24,4 +24,6 @@ public sealed record TelemetrySnapshot(
     TruckWearTelemetry? Wear = null,
     VehicleTelemetry? Vehicle = null,
     TruckIdentityTelemetry? TruckIdentity = null,
-    IReadOnlyList<TrailerTelemetry>? Trailers = null);
+    IReadOnlyList<TrailerTelemetry>? Trailers = null,
+    WorldPlacementTelemetry? World = null,
+    int? MinutesUntilRest = null);

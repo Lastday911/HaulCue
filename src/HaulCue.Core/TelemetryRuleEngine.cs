@@ -9,6 +9,18 @@ public interface ITelemetryRule
     IReadOnlyList<RuleSignal> Evaluate(TelemetrySnapshot snapshot);
 }
 
+/// <summary>
+/// A rule that has to remember the drive, for example which place it already
+/// announced. The engine tells it about baselines and resets; it takes no part
+/// in the slot-aligned replay state of the threshold rules.
+/// </summary>
+public interface IStatefulTelemetryRule
+{
+    IReadOnlyList<Announcement> Observe(TelemetrySnapshot snapshot, bool isBaseline);
+
+    void Reset();
+}
+
 // Slot-aligned state contains no signal keys (which can contain game names).
 // Restore uses the same versioned rules and first snapshot to rebuild those keys.
 public sealed record RuleReplayState(bool NeedsBaseline, IReadOnlyList<IReadOnlyList<bool?>> Armed);
@@ -16,14 +28,19 @@ public sealed record RuleReplayState(bool NeedsBaseline, IReadOnlyList<IReadOnly
 public sealed class TelemetryRuleEngine
 {
     private readonly ITelemetryRule[] rules;
+    private readonly IStatefulTelemetryRule[] statefulRules;
     private Dictionary<(int Rule, string Key), bool> armed = [];
     private bool needsBaseline = true;
 
-    public TelemetryRuleEngine(IReadOnlyList<ITelemetryRule> rules)
+    public TelemetryRuleEngine(
+        IReadOnlyList<ITelemetryRule> rules,
+        IReadOnlyList<IStatefulTelemetryRule>? statefulRules = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         this.rules = rules.ToArray();
         if (this.rules.Any(rule => rule is null)) throw new ArgumentException("A rule cannot be null.", nameof(rules));
+        this.statefulRules = statefulRules?.ToArray() ?? [];
+        if (this.statefulRules.Any(rule => rule is null)) throw new ArgumentException("A rule cannot be null.", nameof(statefulRules));
     }
 
     public IReadOnlyList<Announcement> Observe(TelemetrySnapshot snapshot, bool isBaseline = false)
@@ -62,6 +79,8 @@ public sealed class TelemetryRuleEngine
             }
         }
 
+        foreach (var rule in statefulRules) messages.AddRange(rule.Observe(snapshot, baseline));
+
         // Missing conditions become unknown, not remembered indefinitely across field gaps.
         armed = next;
         needsBaseline = false;
@@ -72,6 +91,7 @@ public sealed class TelemetryRuleEngine
     {
         armed.Clear();
         needsBaseline = true;
+        foreach (var rule in statefulRules) rule.Reset();
     }
 
     public RuleReplayState CaptureReplayState(TelemetrySnapshot firstSnapshot) => new(needsBaseline,

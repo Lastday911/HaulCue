@@ -1,7 +1,7 @@
 namespace HaulCue.Telemetry.Protocol;
 
 /// <summary>
-/// Byte offsets and fixed capacities for the HaulCue shared-memory protocol 1.0.
+/// Byte offsets and fixed capacities for the HaulCue shared-memory protocol 1.1.
 /// The normative field semantics are documented in docs/protocol/telemetry-v1.md.
 /// </summary>
 public static class TelemetryProtocolV1
@@ -9,7 +9,7 @@ public static class TelemetryProtocolV1
     public const string MappingName = @"Local\HaulCue.Telemetry.v1";
     public const ulong MagicLittleEndian = 0x0045_5543_4C55_4148;
     public const ushort MajorVersion = 1;
-    public const ushort MinorVersion = 0;
+    public const ushort MinorVersion = 1;
 
     public const int HeaderOffset = 0;
     public const int HeaderSize = 256;
@@ -128,6 +128,18 @@ public static class TelemetryProtocolV1
     public const int VehicleWaterTemperatureOffset = 48;
     public const int VehicleBatteryVoltageOffset = 56;
     public const int OdometerTruckMetresOffset = 0;
+
+    // Added by minor version 1 in the formerly reserved snapshot tail.
+    public const int SnapshotWorldOffset = 7_168;
+    public const int SnapshotWorldSize = 64;
+    public const int WorldPositionXOffset = 0;
+    public const int WorldPositionYOffset = 8;
+    public const int WorldPositionZOffset = 16;
+    public const int WorldHeadingOffset = 24;
+    public const int WorldPitchOffset = 28;
+    public const int WorldRollOffset = 32;
+    public const int WorldRestStopMinutesOffset = 36;
+    public const int WorldReservedOffset = 40;
 
     public const int EventRingOffset = SnapshotOffset + SnapshotSize;
     public const int EventRecordSize = 256;
@@ -260,6 +272,8 @@ public enum SnapshotValidity : ulong
     TruckIdentity = 1UL << 28,
     ProfileSession = 1UL << 29,
     TrailerList = 1UL << 30,
+    WorldPlacement = 1UL << 31,
+    RestStop = 1UL << 32,
 }
 
 [Flags]

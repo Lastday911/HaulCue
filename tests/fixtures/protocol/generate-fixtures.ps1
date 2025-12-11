@@ -3,7 +3,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('1.0')]
+    [ValidateSet('1.1')]
     [string] $ProtocolVersionDecision
 )
 
@@ -14,7 +14,10 @@ if (-not [BitConverter]::IsLittleEndian) {
     throw 'Fixture generation requires a little-endian host.'
 }
 
-$expectedProtocolVersion = '1.0'
+$expectedProtocolVersion = '1.1'
+# Minor 1 added the world block and validity bits 31 and 32 in formerly
+# reserved space. Fixtures of the direct predecessor may be migrated.
+$migratesFromProtocolVersion = '1.0'
 if ($ProtocolVersionDecision -ne $expectedProtocolVersion) {
     throw "Protocol decision '$ProtocolVersionDecision' does not match '$expectedProtocolVersion'."
 }
@@ -24,7 +27,7 @@ if (Test-Path -LiteralPath $existingManifestPath) {
     $existingMajor = Get-Content -LiteralPath $existingManifestPath | Where-Object { $_ -like 'protocol_major=*' }
     $existingMinor = Get-Content -LiteralPath $existingManifestPath | Where-Object { $_ -like 'protocol_minor=*' }
     $existingVersion = "$($existingMajor.Split('=')[1]).$($existingMinor.Split('=')[1])"
-    if ($existingVersion -ne $ProtocolVersionDecision) {
+    if ($existingVersion -notin @($ProtocolVersionDecision, $migratesFromProtocolVersion)) {
         throw "Existing fixtures are protocol $existingVersion; choose and implement a version migration explicitly."
     }
 }
@@ -65,6 +68,10 @@ function Set-F64([byte[]] $Buffer, [int] $Offset, [double] $Value) {
     Set-Bytes $Buffer $Offset ([BitConverter]::GetBytes($Value))
 }
 
+function Set-F32([byte[]] $Buffer, [int] $Offset, [single] $Value) {
+    Set-Bytes $Buffer $Offset ([BitConverter]::GetBytes($Value))
+}
+
 function Set-Utf8([byte[]] $Buffer, [int] $Offset, [int] $Capacity, [string] $Text, [bool] $Truncated = $false) {
     $bytes = [Text.UTF8Encoding]::new($false, $true).GetBytes($Text)
     if ($bytes.Length -gt $Capacity) {
@@ -90,7 +97,7 @@ function New-HappyPath {
     $frame = [byte[]]::new($frameSize)
     Set-Bytes $frame 0 ([Text.Encoding]::ASCII.GetBytes("HAULCUE`0"))
     Set-U16 $frame 8 1
-    Set-U16 $frame 10 0
+    Set-U16 $frame 10 1
     Set-U32 $frame 12 $headerSize
     Set-U32 $frame 16 $frameSize
     Set-U32 $frame 20 $snapshotOffset
@@ -106,7 +113,7 @@ function New-HappyPath {
     Set-U64 $frame 80 66
     Set-U64 $frame 88 2
     Set-U64 $frame 128 3
-    Set-U64 $frame 136 ((1L -shl 0) -bor (1L -shl 2) -bor (1L -shl 16) -bor (1L -shl 19) -bor (1L -shl 30))
+    Set-U64 $frame 136 ((1L -shl 0) -bor (1L -shl 2) -bor (1L -shl 16) -bor (1L -shl 19) -bor (1L -shl 30) -bor (1L -shl 31) -bor (1L -shl 32))
 
     Set-U32 $frame ($snapshotOffset + 0) $snapshotSize
     Set-U16 $frame ($snapshotOffset + 4) 1
@@ -119,6 +126,15 @@ function New-HappyPath {
     Set-F64 $frame ($snapshotOffset + 128) 22.5
     Set-Utf8 $frame ($snapshotOffset + 1296) 128 'München → Köln'
     Set-Utf8 $frame ($snapshotOffset + 1692) 128 (('Z' * 127) + 'ä')
+
+    $world = $snapshotOffset + 7168
+    Set-F64 $frame ($world + 0) -12345.5
+    Set-F64 $frame ($world + 8) 87.25
+    Set-F64 $frame ($world + 16) 6789.125
+    Set-F32 $frame ($world + 24) 0.25
+    Set-F32 $frame ($world + 28) -0.03125
+    Set-F32 $frame ($world + 32) 0.015625
+    Set-I32 $frame ($world + 36) 437
 
     $trailer = $snapshotOffset + 2048
     Set-U32 $frame ($trailer + 0) 512
@@ -154,12 +170,20 @@ $fixtures['happy-path'] = @{ Bytes = $happy; Expected = 'Ok'; SequenceAfter = 42
 $odd = $happy.Clone(); Set-U64 $odd 40 43
 $fixtures['sequence-odd'] = @{ Bytes = $odd; Expected = 'Updating'; SequenceAfter = 43 }
 $fixtures['sequence-changed'] = @{ Bytes = $happy.Clone(); Expected = 'SequenceChanged'; SequenceAfter = 44 }
-$unknownMajor = $happy.Clone(); Set-U16 $unknownMajor 8 2
+# An unknown major is announced as 2.0 so the reported version stays independent
+# of the current minor.
+$unknownMajor = $happy.Clone(); Set-U16 $unknownMajor 8 2; Set-U16 $unknownMajor 10 0
 $fixtures['unknown-major'] = @{ Bytes = $unknownMajor; Expected = 'UnsupportedMajor'; SequenceAfter = 42 }
+# A writer of protocol 1.0 never sets the bits or bytes that minor 1 added.
+$legacyMinor0 = $happy.Clone()
+Set-U16 $legacyMinor0 10 0
+Set-U64 $legacyMinor0 136 ((1L -shl 0) -bor (1L -shl 2) -bor (1L -shl 16) -bor (1L -shl 19) -bor (1L -shl 30))
+[Array]::Clear($legacyMinor0, $snapshotOffset + 7168, 64)
+$fixtures['legacy-minor-0'] = @{ Bytes = $legacyMinor0; Expected = 'Ok'; SequenceAfter = 42 }
 $safeMinor = [byte[]]::new($frameSize + 256)
 [Array]::Copy($happy, 0, $safeMinor, 0, $eventRingOffset)
 [Array]::Copy($happy, $eventRingOffset, $safeMinor, $eventRingOffset + 256, $eventRecordSize * $eventCapacity)
-Set-U16 $safeMinor 10 1
+Set-U16 $safeMinor 10 2
 Set-U32 $safeMinor 16 ($frameSize + 256)
 Set-U32 $safeMinor 24 ($snapshotSize + 256)
 Set-U32 $safeMinor 28 ($eventRingOffset + 256)
@@ -210,7 +234,7 @@ $manifest = @(
     '# Changing fixture bytes requires an explicit protocol major/minor decision here.',
     'fixture_schema=1',
     'protocol_major=1',
-    'protocol_minor=0',
+    'protocol_minor=1',
     'digest=sha256',
     'name|file|expected|sequence_after_copy|digest'
 )

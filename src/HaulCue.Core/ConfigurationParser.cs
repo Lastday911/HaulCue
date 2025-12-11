@@ -5,13 +5,16 @@ namespace HaulCue.Core;
 
 public enum UnitSystem { Metric, Imperial }
 public enum ConfiguredLanguage { Auto, German, English }
-public sealed record DiagnosticSettings(bool IncludeNames = false);
+public sealed record DiagnosticSettings(bool IncludeNames = false, bool IncludePosition = false);
 public sealed record EffectiveSettings(ConfiguredLanguage Language, UnitSystem Units)
 {
     public int SchemaVersion => 1;
     public IReadOnlyList<HotkeyBinding> Hotkeys { get; init; } = HotkeyConfiguration.Defaults;
     public DiagnosticSettings Diagnostics { get; init; } = new();
+    public ServiceAnnouncementSettings ServiceAnnouncements { get; init; } = new();
     public string NvdaPortablePath { get; init; } = "NVDA/nvda.exe";
+    public string MapImportPath { get; init; } = "MapImport/HaulCue.MapImport.exe";
+    public bool OpenWindowAtStart { get; init; } = true;
 }
 
 public sealed record ConfigurationError(string Field, string Reason, long LineNumber = 1, string? GermanReason = null)
@@ -37,17 +40,34 @@ public static class ConfigurationParser
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    public static string DefaultJson => JsonSerializer.Serialize(new
+    public static string DefaultJson => Write(new(ConfiguredLanguage.Auto, UnitSystem.Metric));
+
+    /// <summary>The complete document for these settings; parsing it returns the same settings.</summary>
+    public static string Write(EffectiveSettings settings)
     {
-        schemaVersion = 1,
-        language = "auto",
-        units = "metric",
-        nvdaPortablePath = "NVDA/nvda.exe",
-        hotkeys = HotkeyConfiguration.Definitions.ToDictionary(x => x.Id,
-            x => HotkeyConfiguration.Defaults.Single(b => b.Command == x.Command).Chord.ToString()),
-        diagnostics = new { includeNames = false },
-        thresholds = new { fuelPercent = WarningThresholds.FuelPercent, wearPercent = WarningThresholds.WearPercent },
-    }, WriteOptions) + Environment.NewLine;
+        ArgumentNullException.ThrowIfNull(settings);
+        return JsonSerializer.Serialize(new
+        {
+            schemaVersion = settings.SchemaVersion,
+            language = settings.Language switch { ConfiguredLanguage.German => "de", ConfiguredLanguage.English => "en", _ => "auto" },
+            units = settings.Units == UnitSystem.Imperial ? "imperial" : "metric",
+            openWindowAtStart = settings.OpenWindowAtStart,
+            nvdaPortablePath = settings.NvdaPortablePath,
+            mapImportPath = settings.MapImportPath,
+            hotkeys = HotkeyConfiguration.Definitions.ToDictionary(x => x.Id,
+                x => settings.Hotkeys.Single(b => b.Command == x.Command).Chord.ToString()),
+            diagnostics = new { includeNames = settings.Diagnostics.IncludeNames, includePosition = settings.Diagnostics.IncludePosition },
+            serviceAnnouncements = new { fuel = Mode(settings.ServiceAnnouncements.Fuel), rest = Mode(settings.ServiceAnnouncements.Rest) },
+            thresholds = new { fuelPercent = WarningThresholds.FuelPercent, wearPercent = WarningThresholds.WearPercent },
+        }, WriteOptions) + Environment.NewLine;
+
+        static string Mode(ServiceAnnouncementMode mode) => mode switch
+        {
+            ServiceAnnouncementMode.Always => "always",
+            ServiceAnnouncementMode.WhenNeeded => "whenNeeded",
+            _ => "off",
+        };
+    }
 
     public static ConfigurationResult Parse(string json)
     {
@@ -112,7 +132,7 @@ public static class ConfigurationParser
 
         public ConfigurationResult Read(JsonElement root)
         {
-            var fields = Object(root, "$", ["schemaVersion", "language", "units", "hotkeys", "diagnostics", "thresholds", "nvdaPortablePath"]);
+            var fields = Object(root, "$", ["schemaVersion", "language", "units", "hotkeys", "diagnostics", "thresholds", "nvdaPortablePath", "mapImportPath", "openWindowAtStart", "serviceAnnouncements"]);
             var language = ConfiguredLanguage.Auto;
             var units = UnitSystem.Metric;
             var nvdaPath = "NVDA/nvda.exe";
@@ -121,6 +141,20 @@ public static class ConfigurationParser
                 if (Text(portablePath) is { Length: > 0 and <= 1024 } path && !string.IsNullOrWhiteSpace(path)) nvdaPath = path;
                 else Error("$.nvdaPortablePath", "Expected a local path to portable nvda.exe; startup stopped.",
                     "Ein lokaler Pfad zur portablen nvda.exe wird erwartet; Start abgebrochen.", true);
+            }
+            var mapImportPath = "MapImport/HaulCue.MapImport.exe";
+            if (fields.TryGetValue("mapImportPath", out var importPath))
+            {
+                if (Text(importPath) is { Length: > 0 and <= 1024 } path && !string.IsNullOrWhiteSpace(path)) mapImportPath = path;
+                else Error("$.mapImportPath", "Expected the path of the map import program; default used.",
+                    "Erwartet wird der Pfad des Kartenimportprogramms; der Standard wird verwendet.");
+            }
+            var openWindow = true;
+            if (fields.TryGetValue("openWindowAtStart", out var open))
+            {
+                openWindow = open.ValueKind != JsonValueKind.False;
+                if (open.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                    Error("$.openWindowAtStart", "Expected true or false; the window opens at startup.", "Erwartet wird true oder false; das Fenster öffnet sich beim Start.");
             }
             if (fields.TryGetValue("schemaVersion", out var version)
                 && (version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out var number) || number != 1))
@@ -138,14 +172,21 @@ public static class ConfigurationParser
                     Error("$.units", "Expected 'metric' or 'imperial'.", "Erwartet wird 'metric' oder 'imperial'.");
             }
             var includeNames = false;
+            var includePosition = false;
             if (fields.TryGetValue("diagnostics", out var diagnostics))
             {
-                var options = Object(diagnostics, "$.diagnostics", ["includeNames"]);
+                var options = Object(diagnostics, "$.diagnostics", ["includeNames", "includePosition"]);
                 if (options.TryGetValue("includeNames", out var names))
                 {
                     includeNames = names.ValueKind == JsonValueKind.True;
                     if (names.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                         Error("$.diagnostics.includeNames", "Expected true or false; names remain redacted.", "Erwartet wird true oder false; Namen bleiben redigiert.");
+                }
+                if (options.TryGetValue("includePosition", out var position))
+                {
+                    includePosition = position.ValueKind == JsonValueKind.True;
+                    if (position.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                        Error("$.diagnostics.includePosition", "Expected true or false; the position is not recorded.", "Erwartet wird true oder false; die Position wird nicht aufgezeichnet.");
                 }
             }
             if (fields.TryGetValue("thresholds", out var thresholds))
@@ -154,8 +195,30 @@ public static class ConfigurationParser
                 CheckThresholds(values, "fuelPercent", WarningThresholds.FuelPercent);
                 CheckThresholds(values, "wearPercent", WarningThresholds.WearPercent);
             }
+            var serviceAnnouncements = new ServiceAnnouncementSettings();
+            if (fields.TryGetValue("serviceAnnouncements", out var serviceValues))
+            {
+                var options = Object(serviceValues, "$.serviceAnnouncements", ["fuel", "rest"]);
+                serviceAnnouncements = new(ServiceMode(options, "fuel"), ServiceMode(options, "rest"));
+            }
             var hotkeys = fields.TryGetValue("hotkeys", out var hotkeyValues) ? ReadHotkeys(hotkeyValues) : HotkeyConfiguration.Defaults;
-            return new(new(language, units) { Hotkeys = hotkeys, Diagnostics = new(includeNames), NvdaPortablePath = nvdaPath }, errors.AsReadOnly(), fatal);
+            return new(new(language, units) { Hotkeys = hotkeys, Diagnostics = new(includeNames, includePosition), NvdaPortablePath = nvdaPath, MapImportPath = mapImportPath, OpenWindowAtStart = openWindow, ServiceAnnouncements = serviceAnnouncements }, errors.AsReadOnly(), fatal);
+        }
+
+        // A value that cannot be understood must not start talking: that kind stays off.
+        private ServiceAnnouncementMode ServiceMode(Dictionary<string, JsonElement> fields, string name)
+        {
+            if (!fields.TryGetValue(name, out var value)) return ServiceAnnouncementMode.Always;
+            switch (Text(value))
+            {
+                case "always": return ServiceAnnouncementMode.Always;
+                case "whenNeeded": return ServiceAnnouncementMode.WhenNeeded;
+                case "off": return ServiceAnnouncementMode.Off;
+                default:
+                    Error("$.serviceAnnouncements." + name, "Expected 'always', 'whenNeeded' or 'off'; these announcements stay off.",
+                        "Erwartet wird 'always', 'whenNeeded' oder 'off'; diese Ansagen bleiben aus.");
+                    return ServiceAnnouncementMode.Off;
+            }
         }
 
         private IReadOnlyList<HotkeyBinding> ReadHotkeys(JsonElement element)

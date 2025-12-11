@@ -89,4 +89,20 @@ public sealed class ApplicationTrayTests
         restartItem.PerformClick();
         Assert.Equal([TrayCommand.Restart], selected);
     }
+
+    [Theory]
+    [InlineData(OutputLanguage.German, "HaulCue öffnen", "Einstellungen")]
+    [InlineData(OutputLanguage.English, "Open HaulCue", "Settings")]
+    public void Window_and_settings_come_first_and_access_keys_are_unique(OutputLanguage language, string open, string settings)
+    {
+        var selected = new List<TrayCommand>();
+        using var menu = ApplicationTray.CreateMenu(language, selected.Add);
+        var items = menu.Items.OfType<ToolStripMenuItem>().ToArray();
+        Assert.Equal([open, settings], items.Take(2).Select(x => x.AccessibleName));
+        items[0].PerformClick();
+        items[1].PerformClick();
+        Assert.Equal([TrayCommand.OpenWindow, TrayCommand.OpenSettings], selected);
+        var keys = items.Where(x => x.Text!.Contains('&')).Select(x => char.ToUpperInvariant(x.Text![x.Text!.IndexOf('&') + 1])).ToArray();
+        Assert.Equal(keys.Length, keys.Distinct().Count());
+    }
 }

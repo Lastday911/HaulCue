@@ -137,6 +137,8 @@ enum class channel_id : std::uint8_t
     battery_voltage,
     odometer,
     job_cargo_damage,
+    world_placement,
+    rest_stop,
 };
 
 struct channel_registration final
@@ -195,6 +197,15 @@ constexpr std::array channel_registrations{
     channel_registration{SCS_TELEMETRY_TRUCK_CHANNEL_odometer, SCS_VALUE_TYPE_float, channel_id::odometer},
     channel_registration{SCS_TELEMETRY_JOB_CHANNEL_cargo_damage, SCS_VALUE_TYPE_float, channel_id::job_cargo_damage},
 };
+
+// Protocol 1.1 additions. They only feed their own validity bits, so a game
+// build that does not offer one of them keeps the complete 1.0 telemetry.
+constexpr std::array optional_channel_registrations{
+    channel_registration{SCS_TELEMETRY_TRUCK_CHANNEL_world_placement, SCS_VALUE_TYPE_dplacement, channel_id::world_placement},
+    channel_registration{SCS_TELEMETRY_CHANNEL_next_rest_stop, SCS_VALUE_TYPE_s32, channel_id::rest_stop},
+};
+
+static_assert(static_cast<unsigned>(channel_id::rest_stop) < 64U, "channel availability is a 64-bit mask");
 
 enum class trailer_channel_id : std::uint8_t
 {
@@ -529,6 +540,8 @@ void set_state(const snapshot_state state, const bool enabled) noexcept
         channel_id::water_temperature,
         channel_id::battery_voltage}), snapshot_validity::vehicle_indicators);
     add(is_available(channel_id::odometer), snapshot_validity::truck_odometer);
+    add(is_available(channel_id::world_placement), snapshot_validity::world_placement);
+    add(is_available(channel_id::rest_stop), snapshot_validity::rest_stop);
     return result;
 }
 
@@ -786,6 +799,29 @@ SCSAPI_VOID on_channel(
         if (valid) snapshot.odometer.truck_odometer_metres = numeric * 1'000.0;
         break;
     case channel_id::job_cargo_damage: valid = finite_ratio(value, snapshot.job.cargo_damage_ratio); break;
+    case channel_id::world_placement:
+    {
+        // All six values are accepted or rejected together: half a placement
+        // would put the truck at a position it never had.
+        const auto& placement = value->value_dplacement;
+        valid = std::isfinite(placement.position.x)
+            && std::isfinite(placement.position.y)
+            && std::isfinite(placement.position.z)
+            && std::isfinite(placement.orientation.heading)
+            && std::isfinite(placement.orientation.pitch)
+            && std::isfinite(placement.orientation.roll);
+        if (valid)
+        {
+            snapshot.world.position_x_metres = placement.position.x;
+            snapshot.world.position_y_metres = placement.position.y;
+            snapshot.world.position_z_metres = placement.position.z;
+            snapshot.world.heading_turns = placement.orientation.heading;
+            snapshot.world.pitch_turns = placement.orientation.pitch;
+            snapshot.world.roll_turns = placement.orientation.roll;
+        }
+        break;
+    }
+    case channel_id::rest_stop: snapshot.world.rest_stop_minutes = value->value_s32.value; break;
     }
     set_available(registration.id, valid);
 }
@@ -1149,6 +1185,18 @@ SCSAPI_VOID on_gameplay(
                 on_channel,
                 const_cast<channel_registration*>(&registration)) != SCS_RESULT_ok)
             return false;
+    }
+
+    for (const auto& registration : optional_channel_registrations)
+    {
+        // A refused optional channel simply never becomes available.
+        static_cast<void>(register_channel(
+            registration.name,
+            SCS_U32_NIL,
+            registration.type,
+            flags,
+            on_channel,
+            const_cast<channel_registration*>(&registration)));
     }
 
     if (register_channel(

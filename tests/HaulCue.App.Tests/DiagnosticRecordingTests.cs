@@ -76,6 +76,44 @@ public sealed class DiagnosticRecordingTests : IDisposable
         Assert.Contains("shutdown", File.ReadAllText(file));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task World_position_is_left_out_unless_explicitly_enabled_even_when_names_are_included(bool includeNames)
+    {
+        var placement = new WorldPlacementTelemetry(-12_345.5, 87.25, 6_789.125, 0.25);
+        using (var recorder = new DiagnosticRecorder(directory, includeNames: includeNames))
+        {
+            recorder.Start();
+            recorder.Observe(new(new(TelemetryStatus.Live, 1, 5, World: placement, MinutesUntilRest: 437)));
+            await recorder.StopAsync();
+        }
+
+        var file = Assert.Single(Directory.GetFiles(directory));
+        var snapshot = Assert.Single(DiagnosticReplay.Read(file)).Update!.Snapshot;
+        Assert.Null(snapshot.World);
+        Assert.Equal(437, snapshot.MinutesUntilRest);
+        Assert.DoesNotContain("12345.5", File.ReadAllText(file));
+        Assert.DoesNotContain("6789.125", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public async Task Explicit_position_option_records_the_world_placement_for_replay()
+    {
+        var placement = new WorldPlacementTelemetry(-12_345.5, 87.25, 6_789.125, 0.25);
+        using (var recorder = new DiagnosticRecorder(directory, includePosition: true))
+        {
+            recorder.Start();
+            recorder.Observe(new(new(TelemetryStatus.Live, 1, 5, World: placement,
+                Job: new(true, CargoName: new("private cargo")))));
+            await recorder.StopAsync();
+        }
+
+        var file = Assert.Single(Directory.GetFiles(directory));
+        Assert.Equal(placement, Assert.Single(DiagnosticReplay.Read(file)).Update!.Snapshot.World);
+        Assert.DoesNotContain("private", File.ReadAllText(file), StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public async Task Unwritable_recording_stops_without_throwing_into_the_live_reader()
     {

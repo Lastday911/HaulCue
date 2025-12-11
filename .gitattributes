@@ -10,4 +10,5 @@
 *.dll binary
 *.exe binary
 *.zip binary
+src/HaulCue.App/Ui/Icons/*.svg -text whitespace=-blank-at-eof
 LICENSES/*.txt -text whitespace=-trailing-space,-blank-at-eof

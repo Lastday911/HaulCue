@@ -46,5 +46,19 @@ source without editorial changes.
 - Distribution: never include RenCloud code or binaries in HaulCue packages
 - License source: <https://github.com/RenCloud/scs-sdk-plugin/blob/d7216cb16c178be34feb04d9d6f67dd8e71ab8de/LICENSE> (the release ZIP does not contain `LICENSE`)
 
-The machine-readable status, exact local destination and release policy for
-these inputs are defined in `third_party/dependencies.json`.
+## Phosphor Icons
+
+- Version: v2.0.8
+- Revision: `d42782b2abe747d904b971ccab48b182a1455f86`
+- Source: <https://github.com/phosphor-icons/core/tree/d42782b2abe747d904b971ccab48b182a1455f86/assets>
+- Copyright: Copyright (c) 2023 Phosphor Icons
+- License: MIT
+- Use: selected SVG icons in the main window, embedded in `HaulCue.dll`
+- Modification: none; the files in `src/HaulCue.App/Ui/Icons` are copied
+  byte-for-byte from the `regular`, `bold` and `fill` folders
+- Distribution: ship `LICENSES/Phosphor-Icons-MIT.txt`
+- License source: <https://github.com/phosphor-icons/core/blob/d42782b2abe747d904b971ccab48b182a1455f86/LICENSE>
+
+The machine-readable status, exact local destination and release policy for the
+downloaded inputs are defined in `third_party/dependencies.json`. The Phosphor
+icons are not listed there because they are committed with the source code.

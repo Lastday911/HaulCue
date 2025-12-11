@@ -10,7 +10,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "nvda" / "haulcueDrivingKeys"
-PACKAGE = ROOT / "out" / "nvda" / "haulcueDrivingKeys-0.1.0-dev.2.nvda-addon"
+PACKAGE = ROOT / "out" / "nvda" / "haulcueDrivingKeys-0.1.0-dev.3.nvda-addon"
 EXPECTED_ENTRIES = {
     "appModules/eurotrucks2.py",
     "globalPlugins/haulcueStartup.py",
@@ -44,7 +44,7 @@ class AddonPackageTests(unittest.TestCase):
             parser.read_string("[addon]\n" + archive.read("manifest.ini").decode("utf-8"))
         values = parser["addon"]
         self.assertEqual("haulcueDrivingKeys", values["name"])
-        self.assertEqual("0.1.0-dev.2", values["version"])
+        self.assertEqual("0.1.0-dev.3", values["version"])
         self.assertEqual("2026.2", values["minimumNVDAVersion"])
         self.assertEqual("2026.2", values["lastTestedNVDAVersion"])
         self.assertEqual("readme.html", values["docFileName"])

@@ -30,7 +30,7 @@ try {
     $pluginDirectory = New-Item -ItemType Directory -Path (Join-Path $payload 'plugin')
     Copy-Item -LiteralPath (Join-Path $repo 'out/build/vs2022-x64-release/native/HaulCue.Plugin/Release/haulcue-telemetry.dll') -Destination $pluginDirectory.FullName
     $licenses = New-Item -ItemType Directory -Path (Join-Path $payload 'LICENSES')
-    Copy-Item -LiteralPath (Join-Path $repo 'LICENSES/SCS-SDK-1.14-MIT.txt') -Destination $licenses.FullName
+    Copy-Item -LiteralPath (Join-Path $repo 'LICENSES/SCS-SDK-1.14-MIT.txt'), (Join-Path $repo 'LICENSES/Phosphor-Icons-MIT.txt') -Destination $licenses.FullName
     Copy-Item -LiteralPath (Join-Path $repo 'LICENSE'), (Join-Path $repo 'LICENSING.md'), (Join-Path $repo 'CONTRIBUTING.md') -Destination $payload
     Copy-Item -LiteralPath (Join-Path $repo 'packaging/config.example.json') -Destination $payload
     Copy-Item -LiteralPath (Join-Path $repo 'README.md'), (Join-Path $repo 'README.en.md') -Destination $payload

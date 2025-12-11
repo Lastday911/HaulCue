@@ -19,12 +19,13 @@ speech. Exiting HaulCue leaves NVDA running.
    Only copying into a protected game folder may need one-time UAC approval.
 3. Select the prepared portable NVDA copy in [configuration](docs/configuration.en.md).
    NVDA and add-ons are not downloaded or installed automatically.
-4. Start HaulCue.exe normally, then load an ETS2 profile and drive.
+4. Start HaulCue.exe normally, then load an ETS2 profile and drive. The HaulCue
+   window offers every query and setting by click.
 5. Ctrl+Shift+Windows+G reads driving values; Ctrl alone stops speech.
 
-All ten [query shortcuts](docs/hotkeys.en.md), German/English output,
+All twelve [query shortcuts](docs/hotkeys.en.md), German/English output,
 metric/imperial units, fuel/wear warnings and job events are implemented.
-See [tray and diagnostics](docs/diagnostics.en.md), [privacy](docs/privacy.en.md),
+See [window, tray and diagnostics](docs/diagnostics.en.md), [privacy](docs/privacy.en.md),
 [compatibility and limits](docs/compatibility.en.md), [licenses](docs/licenses.en.md)
 and [building from source](docs/build.md).
 
@@ -35,7 +36,7 @@ overlays, image recognition or automated game input. ATS, TruckersMP, public bet
 other screen readers and braille are excluded. Ordinary mods have no guarantee.
 New manual queries and Ctrl may also stop NVDA speech from other applications.
 Game-provided names may remain in the game's language. Automatic messages never
-take focus from ETS2; deliberately opened tray actions may move focus.
+take focus from ETS2; the window and tray actions you open may move focus.
 
 HaulCue is independent of SCS Software. The [SCS notice](docs/legal/scs-independence-and-compatibility.en.md)
 describes the relationship to the game.

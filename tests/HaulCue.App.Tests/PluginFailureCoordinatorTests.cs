@@ -75,19 +75,19 @@ public sealed class PluginFailureCoordinatorTests
         TelemetryConnectionFailureKind.MissingPlugin,
         null,
         "HaulCue: Telemetrie-Pluginfehler",
-        "HaulCue benötigt das Telemetrieprotokoll 1.0. Gefunden: kein kompatibles Plugin. Installieren Sie das passende HaulCue-Telemetrie-Plugin.")]
+        "HaulCue benötigt das Telemetrieprotokoll 1.1. Gefunden: kein kompatibles Plugin. Installieren Sie das passende HaulCue-Telemetrie-Plugin.")]
     [InlineData(
         ConfiguredLanguage.English,
         TelemetryConnectionFailureKind.IncompatibleProtocol,
         "2.0",
         "HaulCue: Telemetry plugin error",
-        "HaulCue requires telemetry protocol 1.0. Found: 2.0. Install the matching HaulCue telemetry plugin.")]
+        "HaulCue requires telemetry protocol 1.1. Found: 2.0. Install the matching HaulCue telemetry plugin.")]
     [InlineData(
         ConfiguredLanguage.German,
         TelemetryConnectionFailureKind.UnsupportedEnvironment,
         "1.0",
         "HaulCue: Telemetrie-Pluginfehler",
-        "HaulCue benötigt das Telemetrieprotokoll 1.0. Gefunden: 1.0. Das Plugin meldet eine nicht unterstützte ETS2- oder Telemetrie-SDK-Version.")]
+        "HaulCue benötigt das Telemetrieprotokoll 1.1. Gefunden: 1.0. Das Plugin meldet eine nicht unterstützte ETS2- oder Telemetrie-SDK-Version.")]
     public void Failure_text_names_expected_and_found_protocol_versions(
         ConfiguredLanguage language,
         TelemetryConnectionFailureKind kind,

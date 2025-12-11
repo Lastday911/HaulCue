@@ -358,7 +358,7 @@ public sealed class TelemetryConnectionControllerTests
         var unsafeMinor = Frame("happy-path");
         BinaryPrimitives.WriteUInt16LittleEndian(
             unsafeMinor.AsSpan(TelemetryProtocolV1.HeaderMinorOffset),
-            1);
+            TelemetryProtocolV1.MinorVersion + 1);
         BinaryPrimitives.WriteUInt32LittleEndian(
             unsafeMinor.AsSpan(TelemetryProtocolV1.HeaderSnapshotSizeOffset),
             uint.MaxValue);
@@ -378,7 +378,7 @@ public sealed class TelemetryConnectionControllerTests
             new TelemetryConnectionFailure(
                 TelemetryConnectionFailureKind.IncompatibleProtocol,
                 TelemetryProtocolVersion.Supported,
-                new TelemetryProtocolVersion(1, 1)),
+                new TelemetryProtocolVersion(1, TelemetryProtocolV1.MinorVersion + 1)),
             result.Failure);
         Assert.Null(telemetry.Current.SpeedMetresPerSecond);
         Assert.Null(telemetry.Current.TruckOdometerMetres);

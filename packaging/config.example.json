@@ -2,7 +2,9 @@
   "schemaVersion": 1,
   "language": "auto",
   "units": "metric",
+  "openWindowAtStart": true,
   "nvdaPortablePath": "NVDA/nvda.exe",
+  "mapImportPath": "MapImport/HaulCue.MapImport.exe",
   "hotkeys": {
     "shortStatus": "Ctrl+Shift+Win+S",
     "fullStatus": "Ctrl+Shift+Win+U",
@@ -13,8 +15,11 @@
     "damage": "Ctrl+Shift+Win+D",
     "vehicle": "Ctrl+Shift+Win+V",
     "trailers": "Ctrl+Shift+Win+A",
-    "distance": "Ctrl+Shift+Win+K"
+    "distance": "Ctrl+Shift+Win+K",
+    "servicesAhead": "Ctrl+Shift+Win+R",
+    "nearestRoad": "Ctrl+Shift+Win+Z"
   },
-  "diagnostics": { "includeNames": false },
+  "diagnostics": { "includeNames": false, "includePosition": false },
+  "serviceAnnouncements": { "fuel": "always", "rest": "always" },
   "thresholds": { "fuelPercent": [20, 10, 5], "wearPercent": [5, 10, 25, 50] }
 }

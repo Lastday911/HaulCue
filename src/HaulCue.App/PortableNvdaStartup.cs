@@ -68,7 +68,9 @@ internal sealed class PortableNvdaStartup(IPortableNvdaRuntime runtime, TimeProv
             throw new PortableNvdaStartupException(PortableNvdaFailure.UnsafeDesktop, path);
     }
 
-    private string ResolvePath(string value)
+    private string ResolvePath(string value) => ResolvePath(value, applicationDirectory);
+
+    public static string ResolvePath(string value, string applicationDirectory)
     {
         try
         {

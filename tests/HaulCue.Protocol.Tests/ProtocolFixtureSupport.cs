@@ -90,7 +90,10 @@ public sealed record FixtureReadResult(
     string? DestinationCity = null,
     string? TrailerId = null,
     bool DestinationCityTruncated = false,
-    IReadOnlyList<ulong>? EventIds = null);
+    IReadOnlyList<ulong>? EventIds = null,
+    (double X, double Y, double Z)? WorldPosition = null,
+    (float Heading, float Pitch, float Roll)? WorldOrientation = null,
+    int? RestStopMinutes = null);
 
 public static class ProtocolFixtureCodec
 {
@@ -145,7 +148,7 @@ public static class ProtocolFixtureCodec
         uint eventCapacity = ReadU32(frame, TelemetryProtocolV1.HeaderEventCapacityOffset);
         uint snapshotStructureSize = ReadU32(frame, snapshotOffset + TelemetryProtocolV1.SnapshotStructureSizeOffset);
         uint announcedSnapshotSize = ReadU32(frame, TelemetryProtocolV1.HeaderSnapshotSizeOffset);
-        if ((minor == 0 && snapshotStructureSize != TelemetryProtocolV1.SnapshotSize)
+        if ((minor <= TelemetryProtocolV1.MinorVersion && snapshotStructureSize != TelemetryProtocolV1.SnapshotSize)
             || snapshotStructureSize < TelemetryProtocolV1.SnapshotSize
             || snapshotStructureSize > announcedSnapshotSize)
         {
@@ -177,7 +180,7 @@ public static class ProtocolFixtureCodec
                 ulong slot = (expected - 1) % eventCapacity;
                 int offset = checked(eventRingOffset + ((int)slot * eventRecordSize));
                 uint eventStructureSize = ReadU32(frame, offset + TelemetryProtocolV1.EventStructureSizeOffset);
-                if ((minor == 0 && eventStructureSize != TelemetryProtocolV1.EventRecordSize)
+                if ((minor <= TelemetryProtocolV1.MinorVersion && eventStructureSize != TelemetryProtocolV1.EventRecordSize)
                     || eventStructureSize < TelemetryProtocolV1.EventRecordSize
                     || eventStructureSize > eventRecordSize)
                 {
@@ -216,6 +219,24 @@ public static class ProtocolFixtureCodec
                 trailerId = ReadUtf8(frame, trailerOffset + TelemetryProtocolV1.TrailerIdOffset, TelemetryProtocolV1.Utf8ShortCapacity).Text;
             }
         }
+        // Bits 31 and 32 were reserved in 1.0, so a minor 0 frame never carries them.
+        int world = snapshotOffset + TelemetryProtocolV1.SnapshotWorldOffset;
+        (double, double, double)? worldPosition = null;
+        (float, float, float)? worldOrientation = null;
+        if (minor >= 1 && (validity & (1UL << 31)) != 0)
+        {
+            worldPosition = (
+                ReadF64(frame, world + TelemetryProtocolV1.WorldPositionXOffset),
+                ReadF64(frame, world + TelemetryProtocolV1.WorldPositionYOffset),
+                ReadF64(frame, world + TelemetryProtocolV1.WorldPositionZOffset));
+            worldOrientation = (
+                ReadF32(frame, world + TelemetryProtocolV1.WorldHeadingOffset),
+                ReadF32(frame, world + TelemetryProtocolV1.WorldPitchOffset),
+                ReadF32(frame, world + TelemetryProtocolV1.WorldRollOffset));
+        }
+        int? restStopMinutes = minor >= 1 && (validity & (1UL << 32)) != 0
+            ? BinaryPrimitives.ReadInt32LittleEndian(frame[(world + TelemetryProtocolV1.WorldRestStopMinutesOffset)..])
+            : null;
         return new(
             null,
             speed,
@@ -223,21 +244,24 @@ public static class ProtocolFixtureCodec
             destination.Text,
             trailerId,
             destination.Truncated,
-            eventIds);
+            eventIds,
+            worldPosition,
+            worldOrientation,
+            restStopMinutes);
     }
 
     public static byte[] WriteHappyPath()
     {
         var frame = new byte[TelemetryProtocolV1.FrameSize];
         Magic.CopyTo(frame, 0);
-        WriteU16(frame, 8, 1); WriteU16(frame, 10, 0);
+        WriteU16(frame, 8, 1); WriteU16(frame, 10, 1);
         WriteU32(frame, 12, 256); WriteU32(frame, 16, 24_832);
         WriteU32(frame, 20, 256); WriteU32(frame, 24, 8_192);
         WriteU32(frame, 28, 8_448); WriteU32(frame, 32, 256); WriteU32(frame, 36, 64);
         WriteU64(frame, 40, 42); WriteU64(frame, 48, 0x1122_3344_5566_7788);
         WriteU64(frame, 56, 5_000_000_000); WriteU64(frame, 64, 66); WriteU64(frame, 72, 3);
         WriteU64(frame, 80, 66); WriteU64(frame, 88, 2); WriteU64(frame, 128, 3);
-        WriteU64(frame, 136, (1UL << 0) | (1UL << 2) | (1UL << 16) | (1UL << 19) | (1UL << 30));
+        WriteU64(frame, 136, (1UL << 0) | (1UL << 2) | (1UL << 16) | (1UL << 19) | (1UL << 30) | (1UL << 31) | (1UL << 32));
 
         int snapshot = TelemetryProtocolV1.SnapshotOffset;
         WriteU32(frame, snapshot, 8_192); WriteU16(frame, snapshot + 4, 1);
@@ -248,6 +272,11 @@ public static class ProtocolFixtureCodec
         WriteF64(frame, snapshot + 128, 22.5);
         WriteUtf8(frame, snapshot + 1296, 128, "München → Köln", false);
         WriteUtf8(frame, snapshot + 1692, 128, new string('Z', 127) + "ä", false);
+
+        int world = snapshot + 7_168;
+        WriteF64(frame, world, -12_345.5); WriteF64(frame, world + 8, 87.25); WriteF64(frame, world + 16, 6_789.125);
+        WriteF32(frame, world + 24, 0.25f); WriteF32(frame, world + 28, -0.03125f); WriteF32(frame, world + 32, 0.015625f);
+        WriteI32(frame, world + 36, 437);
 
         int trailer = snapshot + 2048;
         WriteU32(frame, trailer, 512); WriteU32(frame, trailer + 4, 0);
@@ -286,7 +315,7 @@ public static class ProtocolFixtureCodec
         bool safeMinimums = headerSize >= 256 && snapshotSize >= 8_192 && eventSize >= 256 && capacity >= 64
             && snapshotEnd <= eventOffset && eventEnd <= frameSize;
         if (!safeMinimums) return false;
-        return minor != 0 || (headerSize == 256 && frameSize == 24_832 && snapshotOffset == 256
+        return minor > TelemetryProtocolV1.MinorVersion || (headerSize == 256 && frameSize == 24_832 && snapshotOffset == 256
             && snapshotSize == 8_192 && eventOffset == 8_448 && eventSize == 256 && capacity == 64);
     }
 
@@ -303,6 +332,8 @@ public static class ProtocolFixtureCodec
     private static uint ReadU32(ReadOnlySpan<byte> b, int o) => BinaryPrimitives.ReadUInt32LittleEndian(b[o..]);
     private static ulong ReadU64(ReadOnlySpan<byte> b, int o) => BinaryPrimitives.ReadUInt64LittleEndian(b[o..]);
     private static double ReadF64(ReadOnlySpan<byte> b, int o) => BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(b[o..]));
+    private static float ReadF32(ReadOnlySpan<byte> b, int o) => BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(b[o..]));
+    private static void WriteF32(Span<byte> b, int o, float v) => BinaryPrimitives.WriteInt32LittleEndian(b[o..], BitConverter.SingleToInt32Bits(v));
     private static void WriteU16(Span<byte> b, int o, ushort v) => BinaryPrimitives.WriteUInt16LittleEndian(b[o..], v);
     private static void WriteU32(Span<byte> b, int o, uint v) => BinaryPrimitives.WriteUInt32LittleEndian(b[o..], v);
     private static void WriteI32(Span<byte> b, int o, int v) => BinaryPrimitives.WriteInt32LittleEndian(b[o..], v);
