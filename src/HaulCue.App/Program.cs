@@ -193,7 +193,7 @@ internal static class Program
         using var openedWindow = window = new MainWindow(language, outputGuard, new MainWindowActions
         {
             State = () => new(telemetry.Current.Status, Volatile.Read(ref speechAvailable), serviceMap.State,
-                mapImport.IsRunning, recorder.IsRecording),
+                !mapImportTask.IsCompleted, recorder.IsRecording),
             Queries = command => commands.Writer.TryWrite(command),
             Commands = RunCommand,
             History = history,
@@ -234,7 +234,8 @@ internal static class Program
                         OpenPath(storage.Diagnostics);
                         break;
                     case TrayCommand.ImportMap:
-                        if (mapImport.IsRunning) break;
+                        // Also covers the spoken "started" message before the program runs.
+                        if (!mapImportTask.IsCompleted) break;
                         if (mapImport.IsAvailable) mapImportTask = ImportMapAsync();
                         else
                         {

@@ -146,6 +146,8 @@ Der Kartenindex kennt einen Ort erst etwa anderthalb Kilometer vor seiner
 Einfahrt; „in der Nähe voraus“ meint diesen Bereich. Fehlende oder nicht zur
 Spielversion passende Kartendaten, eine fehlende Position und eine nicht sicher
 erkannte Straße werden als solche gemeldet, nie als „nichts voraus“.
+Ist die Müdigkeit im Spiel ausgeschaltet, kann ETS2 trotzdem eine Pausenzeit
+liefern. HaulCue kann das nicht erkennen; die Angabe zur Pause gilt dann nicht.
 
 Grenzen: Die Route des Spiel-Navis ist nicht bekannt. „Schlafplatz voraus“ ist
 keine Einparkhilfe. Die Angaben stammen aus den Kartendaten und sind im Spiel

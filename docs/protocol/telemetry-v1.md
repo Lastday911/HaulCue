@@ -230,7 +230,8 @@ meldet genau 1 als 0.
 
 Feld 36 stammt aus dem offiziellen Kanal `rest.stop` und steht unter
 Gültigkeitsbit 32. Der Wert ist vorzeichenbehaftet und nennt eine Dauer, keinen
-Ort. Bei abgeschalteter Müdigkeitssimulation darf das Spiel den Wert weglassen.
+Ort. Bei abgeschalteter Müdigkeitssimulation darf das Spiel den Wert weglassen
+oder den Wert liefern, der bei eingeschalteter Simulation gelten würde.
 
 Bietet ein Spielstand einen der beiden Kanäle nicht an, bleibt nur das
 jeweilige Bit null; alle übrigen Daten bleiben verfügbar.

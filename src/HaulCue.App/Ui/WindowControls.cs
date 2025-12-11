@@ -32,6 +32,18 @@ internal sealed class Caption : Label
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public string Symbol { get; init; } = "";
 
+    /// <summary>The field this label names. Its access key goes there, however deep the two are nested.</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public Control? Target { get; init; }
+
+    protected override bool ProcessMnemonic(char charCode)
+    {
+        if (Target is null) return base.ProcessMnemonic(charCode);
+        if (!UseMnemonic || !IsMnemonic(charCode, Text) || !Visible || !Target.CanSelect) return false;
+        Target.Select();
+        return true;
+    }
+
     private int Indent => Symbol.Length == 0 ? 0 : LogicalToDeviceUnits(28);
 
     // TextBoxControl also breaks a single long word, such as a path.

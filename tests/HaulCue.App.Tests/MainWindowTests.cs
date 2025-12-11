@@ -61,6 +61,25 @@ public sealed class MainWindowTests
     [Theory]
     [InlineData(OutputLanguage.German)]
     [InlineData(OutputLanguage.English)]
+    public void Every_access_key_of_a_setting_leads_to_its_own_field(OutputLanguage language) => Run((window, _, _) =>
+    {
+        Go(window, WindowPage.Settings);
+        var press = typeof(Control).GetMethod("ProcessMnemonic", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var labels = Visible(window).OfType<Label>().Where(x => x.UseMnemonic && x.Text.Contains('&', StringComparison.Ordinal)).ToArray();
+        Assert.NotEmpty(labels);
+        Assert.All(labels, label =>
+        {
+            window.ActiveControl = All(window).OfType<NavigationList>().Single();
+            press.Invoke(label, [label.Text[label.Text.IndexOf('&', StringComparison.Ordinal) + 1]]);
+            var target = window.ActiveControl;
+            while (target is ContainerControl { ActiveControl: { } inner }) target = inner;
+            Assert.Same(((Caption)label).Target, target);
+        });
+    }, language);
+
+    [Theory]
+    [InlineData(OutputLanguage.German)]
+    [InlineData(OutputLanguage.English)]
     public void Button_texts_fit_on_a_screen_1024_pixels_wide(OutputLanguage language) => Run((window, _, _) =>
     {
         // Windows also shrinks a window to this width when its minimum size is larger than the screen.
