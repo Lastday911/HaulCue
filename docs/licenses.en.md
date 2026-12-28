@@ -5,8 +5,8 @@ included as `LICENSE`. Anyone may use, change and redistribute HaulCue,
 including commercially, as long as the copyright and license notice is kept.
 `LICENSING.md` describes the exact scope.
 
-SCS SDK: MIT; NVDA Controller Client: LGPL 2.1. Their unchanged license texts and
-source access are included with `THIRD-PARTY-NOTICES.md`. RenCloud is not
+SCS SDK: MIT; NVDA Controller Client: LGPL 2.1; Phosphor icons: MIT. Their
+unchanged license texts and source access are included with `THIRD-PARTY-NOTICES.md`. RenCloud is not
 used by HaulCue and is never shipped. The separate NVDA
 add-on is also under MIT and carries its own copy of the license text.
 

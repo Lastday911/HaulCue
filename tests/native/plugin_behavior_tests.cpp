@@ -1,5 +1,7 @@
 #include <array>
+#include <cmath>
 #include <cstdint>
+#include <limits>
 #include <cstring>
 #include <iostream>
 #include <stdexcept>
@@ -43,6 +45,7 @@ struct registrations final
     scs_context_t speed_context{};
     int log_calls{};
     bool channel_contract_valid{true};
+    bool reject_world_channels{};
 };
 
 registrations registered{};
@@ -148,6 +151,10 @@ SCSAPI_RESULT register_channel(
         registered.channel_contract_valid = false;
         return SCS_RESULT_invalid_parameter;
     }
+    if (registered.reject_world_channels
+        && (std::string_view{name} == SCS_TELEMETRY_TRUCK_CHANNEL_world_placement
+            || std::string_view{name} == SCS_TELEMETRY_CHANNEL_next_rest_stop))
+        return SCS_RESULT_not_found;
     registrations::channel* slot{};
     for (std::size_t existing = 0; existing < registered.channel_count; ++existing)
     {
@@ -251,6 +258,21 @@ void send_channel(
     return result;
 }
 
+[[nodiscard]] scs_value_t dplacement_value(
+    const double x,
+    const double y,
+    const double z,
+    const float heading,
+    const float pitch,
+    const float roll)
+{
+    scs_value_t result{};
+    result.type = SCS_VALUE_TYPE_dplacement;
+    result.value_dplacement.position = {x, y, z};
+    result.value_dplacement.orientation = {heading, pitch, roll};
+    return result;
+}
+
 [[nodiscard]] scs_named_value_t named_string(const char* const name, const char* const value)
 {
     scs_named_value_t result{};
@@ -348,6 +370,12 @@ void run_plugin_behavior()
     require(
         find_channel(SCS_TELEMETRY_TRAILER_CHANNEL_connected).type == SCS_VALUE_TYPE_bool,
         "legacy connected trailer channel missing");
+    require(
+        find_channel(SCS_TELEMETRY_TRUCK_CHANNEL_world_placement).type == SCS_VALUE_TYPE_dplacement,
+        "world placement channel missing");
+    require(
+        find_channel(SCS_TELEMETRY_CHANNEL_next_rest_stop).type == SCS_VALUE_TYPE_s32,
+        "rest stop channel missing");
     for (scs_u32_t index = 0; index < SCS_TELEMETRY_trailers_count; ++index)
     {
         require(
@@ -451,7 +479,10 @@ void run_plugin_behavior()
     require(
         (job_before_game_time.header.snapshot_validity_low
             & (1ULL << 31U)) == 0,
-        "protocol 1.0 published a reserved snapshot-validity bit");
+        "world placement became valid before the game delivered it");
+    require(
+        (job_before_game_time.header.snapshot_validity_low & (1ULL << 33U)) == 0,
+        "protocol 1.1 published a reserved snapshot-validity bit");
     require(
         job_before_game_time.snapshot.prefix.profile_session_id == initial_profile_session,
         "truck configuration changed the profile session id");
@@ -528,6 +559,10 @@ void run_plugin_behavior()
     send_channel(SCS_TELEMETRY_TRUCK_CHANNEL_battery_voltage, float_value(24.0F));
     send_channel(SCS_TELEMETRY_TRUCK_CHANNEL_odometer, float_value(123.456F));
     send_channel(SCS_TELEMETRY_JOB_CHANNEL_cargo_damage, float_value(0.12F));
+    send_channel(
+        SCS_TELEMETRY_TRUCK_CHANNEL_world_placement,
+        dplacement_value(-12'345.5, 87.25, 6'789.125, 0.25F, -0.03125F, 0.015625F));
+    send_channel(SCS_TELEMETRY_CHANNEL_next_rest_stop, s32_value(437));
     for (scs_u32_t index = 0; index < 9; ++index)
         send_channel(indexed_trailer_channel(SCS_TELEMETRY_TRAILER_CHANNEL_connected, index), bool_value(false));
     send_channel(indexed_trailer_channel(SCS_TELEMETRY_TRAILER_CHANNEL_connected, 9), bool_value(true));
@@ -606,6 +641,67 @@ void run_plugin_behavior()
         (live.snapshot.trailers[9].validity & (1ULL << 12U)) == 0,
         "protocol 1.0 published a reserved trailer-validity bit");
     require(live.snapshot.trailers[9].reserved_wheel_count == 0, "reserved trailer field was not zero");
+    constexpr auto world_bits = static_cast<std::uint64_t>(snapshot_validity::world_placement)
+        | static_cast<std::uint64_t>(snapshot_validity::rest_stop);
+    require((live.header.snapshot_validity_low & world_bits) == world_bits, "world placement or rest stop validity missing");
+    require(
+        live.snapshot.world.position_x_metres == -12'345.5 && live.snapshot.world.position_y_metres == 87.25
+            && live.snapshot.world.position_z_metres == 6'789.125,
+        "world position was not published");
+    require(
+        live.snapshot.world.heading_turns == 0.25F && live.snapshot.world.pitch_turns == -0.03125F
+            && live.snapshot.world.roll_turns == 0.015625F,
+        "world orientation was not published");
+    require(live.snapshot.world.rest_stop_minutes == 437, "time until rest was not published");
+    for (const auto byte : live.snapshot.world.reserved)
+        require(byte == 0, "reserved world bytes were not zero");
+    for (const auto byte : live.snapshot.reserved_tail)
+        require(byte == 0, "reserved snapshot tail was not zero");
+
+    send_channel(
+        SCS_TELEMETRY_TRUCK_CHANNEL_world_placement,
+        dplacement_value(std::numeric_limits<double>::quiet_NaN(), 87.25, 6'789.125, 0.25F, 0.0F, 0.0F));
+    registered.events[SCS_TELEMETRY_EVENT_frame_end](SCS_TELEMETRY_EVENT_frame_end, nullptr, nullptr);
+    const auto broken_position = copy_frame(shared);
+    require(
+        (broken_position.header.snapshot_validity_low
+            & static_cast<std::uint64_t>(snapshot_validity::world_placement)) == 0,
+        "a non-finite position stayed valid");
+    require(
+        (broken_position.header.snapshot_validity_low
+            & static_cast<std::uint64_t>(snapshot_validity::rest_stop)) != 0,
+        "a broken position invalidated the unrelated rest stop time");
+    require(
+        broken_position.snapshot.world.position_x_metres == -12'345.5,
+        "a rejected position overwrote the last good one");
+
+    send_channel(
+        SCS_TELEMETRY_TRUCK_CHANNEL_world_placement,
+        dplacement_value(1.0, 2.0, 3.0, std::numeric_limits<float>::infinity(), 0.0F, 0.0F));
+    registered.events[SCS_TELEMETRY_EVENT_frame_end](SCS_TELEMETRY_EVENT_frame_end, nullptr, nullptr);
+    require(
+        (copy_frame(shared).header.snapshot_validity_low
+            & static_cast<std::uint64_t>(snapshot_validity::world_placement)) == 0,
+        "a non-finite heading stayed valid");
+
+    send_channel(
+        SCS_TELEMETRY_TRUCK_CHANNEL_world_placement,
+        dplacement_value(10.5, 20.25, -30.125, 0.75F, 0.0F, 0.0F));
+    const auto& rest_channel = find_channel(SCS_TELEMETRY_CHANNEL_next_rest_stop);
+    rest_channel.callback(rest_channel.name.data(), SCS_U32_NIL, nullptr, rest_channel.context);
+    registered.events[SCS_TELEMETRY_EVENT_frame_end](SCS_TELEMETRY_EVENT_frame_end, nullptr, nullptr);
+    const auto recovered_position = copy_frame(shared);
+    require(
+        (recovered_position.header.snapshot_validity_low
+            & static_cast<std::uint64_t>(snapshot_validity::world_placement)) != 0
+            && recovered_position.snapshot.world.position_z_metres == -30.125
+            && recovered_position.snapshot.world.heading_turns == 0.75F,
+        "a valid position after a broken one was not published");
+    require(
+        (recovered_position.header.snapshot_validity_low
+            & static_cast<std::uint64_t>(snapshot_validity::rest_stop)) == 0,
+        "an unavailable rest stop time stayed valid");
+
     require(live.header.newest_event_id == 1 && live.header.oldest_event_id == 1, "gameplay event ring not advanced");
     require(live.events[0].type == static_cast<std::uint16_t>(event_type::job_delivered), "delivered event not preserved");
     require(live.events[0].integer_0 == 40'000 && live.events[0].integer_1 == 1'500, "delivered event payload missing");
@@ -737,6 +833,28 @@ void run_plugin_behavior()
         "new writer session invented knowledge of an absent job");
     require(reconnected.header.writer_session_id != previous_writer_session, "reconnect reused writer session id");
     require((reconnected.header.sequence & 1ULL) == 0, "reconnected frame is unstable");
+    require(
+        (reconnected.header.snapshot_validity_low & world_bits) == 0
+            && reconnected.snapshot.world.position_x_metres == 0.0,
+        "new writer session kept the previous world placement");
+
+    // A game build without the two additional channels must keep all 1.0 data.
+    plugin.shutdown();
+    registered.reject_world_channels = true;
+    require(
+        plugin.initialize(SCS_TELEMETRY_VERSION_CURRENT, &params) == SCS_RESULT_ok,
+        "plugin refused a game that does not offer the optional world channels");
+    registered.reject_world_channels = false;
+    registered.speed(SCS_TELEMETRY_TRUCK_CHANNEL_speed, SCS_U32_NIL, &speed, registered.speed_context);
+    registered.events[SCS_TELEMETRY_EVENT_frame_end](SCS_TELEMETRY_EVENT_frame_end, nullptr, nullptr);
+    const auto without_world = copy_frame(shared);
+    require(
+        (without_world.header.snapshot_validity_low & world_bits) == 0,
+        "world data became valid although its channels were rejected");
+    require(
+        (without_world.header.snapshot_validity_low & static_cast<std::uint64_t>(snapshot_validity::speed)) != 0
+            && without_world.snapshot.driving.speed_metres_per_second == 17.25,
+        "rejected optional channels broke the required telemetry");
     plugin.shutdown();
     UnmapViewOfFile(view);
     CloseHandle(mapping);

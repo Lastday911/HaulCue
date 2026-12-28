@@ -4,7 +4,13 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>HaulCue</AssemblyName>
     <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Ui\HaulCue.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Ui\HaulCue.ico" LogicalName="HaulCue.ico" />
+    <EmbeddedResource Include="Ui\Icons\*.svg" LogicalName="Icons.%(Filename).svg" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\HaulCue.Core\HaulCue.Core.csproj" />

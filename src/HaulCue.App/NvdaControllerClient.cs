@@ -30,6 +30,7 @@ internal sealed class NvdaControllerClient : ISpeechBackend
     // so its outcome says nothing about whether NVDA answers.
     private const int SupersededBeforeNvda = -1;
     private const int SymbolLevelUnchanged = -1;
+    private const int SpeechPriorityNormal = 0;
     private const int SpeechPriorityNow = 2;
     private static readonly TimeSpan DefaultCriticalSpeechTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan DefaultNoncriticalSpeechTimeout = TimeSpan.FromSeconds(1);
@@ -150,12 +151,16 @@ internal sealed class NvdaControllerClient : ISpeechBackend
         }
 
         var generation = Volatile.Read(ref cancellationGeneration);
-        if (priority != MessagePriority.Critical)
+        return priority switch
         {
-            return new ValueTask(SpeakNoncriticalAsync(text, generation));
-        }
-
-        return new ValueTask(SpeakCriticalAsync(text, generation, cancellationToken));
+            MessagePriority.Critical => new ValueTask(
+                SpeakUntilFinishedAsync(text, generation, SpeechPriorityNow, cancellationToken)),
+            // Guidance queues behind running speech instead of cutting it off, but
+            // HaulCue has to know when it has ended to keep other messages behind it.
+            MessagePriority.Guidance => new ValueTask(
+                SpeakUntilFinishedAsync(text, generation, SpeechPriorityNormal, cancellationToken)),
+            _ => new ValueTask(SpeakNoncriticalAsync(text, generation)),
+        };
     }
 
     private async Task SpeakNoncriticalAsync(string text, long generation)
@@ -188,9 +193,11 @@ internal sealed class NvdaControllerClient : ISpeechBackend
         CompleteSpeech(result, "NVDA could not speak the message.");
     }
 
-    private async Task SpeakCriticalAsync(
+    // The synchronous call returns when NVDA has spoken the message or cancelled it.
+    private async Task SpeakUntilFinishedAsync(
         string text,
         long generation,
+        int nvdaSpeechPriority,
         CancellationToken cancellationToken)
     {
         var escapedText = SecurityElement.Escape(text) ?? string.Empty;
@@ -201,7 +208,7 @@ internal sealed class NvdaControllerClient : ISpeechBackend
                 () => native.SpeakSsml(
                     ssml,
                     SymbolLevelUnchanged,
-                    SpeechPriorityNow,
+                    nvdaSpeechPriority,
                     asynchronous: 0)),
             CancellationToken.None,
             TaskCreationOptions.LongRunning,
@@ -220,12 +227,12 @@ internal sealed class NvdaControllerClient : ISpeechBackend
             await TryCancelAfterTimeoutAsync().ConfigureAwait(false);
 
             throw new SpeechUnavailableException(
-                "NVDA did not finish the critical message within the safety timeout.",
+                "NVDA did not finish the message within the safety timeout.",
                 ErrorTimeout,
                 timeout);
         }
 
-        CompleteSpeech(result, "NVDA could not speak the critical message.");
+        CompleteSpeech(result, "NVDA could not speak the message to its end.");
     }
 
     private async Task TryCancelAfterTimeoutAsync()

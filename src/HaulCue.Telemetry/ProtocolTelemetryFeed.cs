@@ -351,6 +351,8 @@ public sealed class ProtocolTelemetryFeed : ITelemetryFeed, IDisposable
                     Vehicle = previous.Vehicle,
                     TruckIdentity = previous.TruckIdentity,
                     Trailers = previous.Trailers,
+                    World = previous.World,
+                    MinutesUntilRest = previous.MinutesUntilRest,
                 }
                 : next;
     }

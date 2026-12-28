@@ -3,12 +3,14 @@ namespace HaulCue.Core.Tests;
 public sealed class HotkeyConfigurationTests
 {
     [Fact]
-    public void Defaults_cover_ten_queries_without_repeat_or_stop_shortcuts()
+    public void Defaults_cover_twelve_queries_without_repeat_or_stop_shortcuts()
     {
         var bindings = HotkeyConfiguration.Parse("{}");
 
-        Assert.Equal("SUGNJFDVAK", new string(bindings.Select(b => (char)b.Chord.VirtualKey).ToArray()));
-        Assert.Equal(10, bindings.Select(b => b.Command).Distinct().Count());
+        Assert.Equal("SUGNJFDVAKRZ", new string(bindings.Select(b => (char)b.Chord.VirtualKey).ToArray()));
+        Assert.Equal(12, bindings.Select(b => b.Command).Distinct().Count());
+        Assert.Equal(HotkeyCommand.ServicesAhead, bindings[^2].Command);
+        Assert.Equal(HotkeyCommand.NearestRoad, bindings[^1].Command);
         Assert.All(bindings, b => Assert.Equal(14u, b.Chord.Modifiers));
         Assert.Equal(HotkeyCommand.Speed, bindings[2].Command);
         Assert.DoesNotContain(HotkeyConfiguration.Definitions, definition => definition.Id == "repeat");

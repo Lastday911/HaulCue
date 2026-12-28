@@ -1,5 +1,26 @@
 # HaulCue: Konfiguration (Schema 1)
 
+## Einstellungen im Fenster
+
+Alle Einstellungen stehen im HaulCue-Fenster unter „Einstellungen“: Sprache,
+Einheiten, automatische Ansagen, Tastenkürzel, die Pfade zur NVDA-Kopie und zum
+Kartenimportprogramm sowie die Optionen der Diagnoseaufzeichnung. Die Datei muss
+dafür nicht bearbeitet werden.
+
+- „Speichern und neu starten“ schreibt die Datei und startet HaulCue neu.
+  „Nur speichern“ schreibt sie; die Änderungen gelten dann ab dem nächsten Start.
+- Ein doppeltes oder schon belegtes Kürzel und ein Pfad ohne vorbereitete
+  NVDA-Kopie werden vor dem Speichern gemeldet. Die Datei bleibt dann unverändert.
+- Die vorherige Datei bleibt als `config.json.bak` erhalten. Jedes Speichern
+  ersetzt diese Sicherung.
+- Wurde die Datei inzwischen außerhalb geändert, speichert HaulCue nicht. Dann
+  HaulCue neu starten und die Änderung erneut vornehmen.
+- Kann HaulCue wegen einer Einstellung oder der NVDA-Kopie nicht starten, öffnet
+  sich ein Fenster nur mit den Einstellungen und dem Grund. Nach der Korrektur
+  „Speichern und starten“ wählen. Ist ETS2 im Vordergrund, bleibt es zu.
+
+## Die Datei
+
 Die Datei `config.json` liegt standardmäßig unter `%LOCALAPPDATA%\HaulCue`.
 Mit `portable.flag` neben HaulCue liegt sie stattdessen unter `data` neben der EXE.
 Beim ersten Start wird eine vollständige Standarddatei angelegt und ihr Pfad
@@ -11,7 +32,9 @@ einer Fahrt. NVDA muss dafür nicht neu gestartet werden.
   "schemaVersion": 1,
   "language": "auto",
   "units": "metric",
+  "openWindowAtStart": true,
   "nvdaPortablePath": "NVDA/nvda.exe",
+  "mapImportPath": "MapImport/HaulCue.MapImport.exe",
   "hotkeys": {
     "shortStatus": "Ctrl+Shift+Windows+S",
     "fullStatus": "Ctrl+Shift+Windows+U",
@@ -22,9 +45,12 @@ einer Fahrt. NVDA muss dafür nicht neu gestartet werden.
     "damage": "Ctrl+Shift+Windows+D",
     "vehicle": "Ctrl+Shift+Windows+V",
     "trailers": "Ctrl+Shift+Windows+A",
-    "distance": "Ctrl+Shift+Windows+K"
+    "distance": "Ctrl+Shift+Windows+K",
+    "servicesAhead": "Ctrl+Shift+Windows+R",
+    "nearestRoad": "Ctrl+Shift+Windows+Z"
   },
-  "diagnostics": { "includeNames": false },
+  "diagnostics": { "includeNames": false, "includePosition": false },
+  "serviceAnnouncements": { "fuel": "always", "rest": "always" },
   "thresholds": { "fuelPercent": [20, 10, 5], "wearPercent": [5, 10, 25, 50] }
 }
 ```
@@ -33,11 +59,27 @@ einer Fahrt. NVDA muss dafür nicht neu gestartet werden.
   Deutsch bei `de` und als Fallback für andere Sprachen); `de` und `en` überschreiben sie ausdrücklich.
 - Einheiten: `metric` oder `imperial`, unabhängig von der Sprache. Imperiale
   Kraftstoffmengen sind US-Gallonen.
+- `openWindowAtStart`: `true` (Standard) öffnet das HaulCue-Fenster beim Start,
+  außer ETS2 ist im Vordergrund. `false` startet nur in den Infobereich.
+- `mapImportPath`: Pfad zum getrennten Kartenimportprogramm für die Schaltfläche
+  „Karte importieren“. Relative Pfade beziehen sich auf den Ordner von
+  HaulCue.exe. HaulCue liefert das Programm nicht mit und startet es nur auf Klick.
 - Hotkeys: siehe [Tastenkombinationen](hotkeys.de.md). Strg allein stoppt die
   Sprache; dafür existiert kein konfigurierbarer Hotkey.
 - `diagnostics.includeNames`: nur ausdrücklich `true` erlaubt vollständige
   Namen in einer vom Nutzer gestarteten Aufzeichnung. Diese Option startet keine
-  Aufzeichnung; sie wird im Tray gestartet. `false` ist der sichere Standard.
+  Aufzeichnung; sie wird im Fenster oder im Tray gestartet. `false` ist der sichere Standard.
+- `diagnostics.includePosition`: nur ausdrücklich `true` schreibt die Position
+  des LKW in der Spielwelt in eine vom Nutzer gestartete Aufzeichnung. Die
+  Option ist unabhängig von `includeNames`. `false` ist der sichere Standard.
+- `serviceAnnouncements.fuel` und `serviceAnnouncements.rest`: wann Tankstellen
+  beziehungsweise Schlafplätze voraus von selbst angesagt werden. `always`
+  (Standard) sagt jeden erreichbaren Ort an. `whenNeeded` sagt Tankstellen ab
+  höchstens 25 Prozent Tankfüllung oder unbekanntem Füllstand an und
+  Schlafplätze, sobald die nächste Pause in höchstens 120 Spielminuten fällig
+  ist. `off` schaltet die Ansage ab; die Abfrage R bleibt verfügbar. Ein
+  unbekannter Wert wird gemeldet und lässt diese Ansage aus. Die Funktion
+  braucht den lokalen Kartenindex, siehe [Tastenkombinationen](hotkeys.de.md).
 - Die bestätigten Prozentschwellen sind in 0.1 fest. Andere Werte führen zu einer
   Meldung und den oben angegebenen Standards, nicht zu veränderten Warnregeln.
 - Es gibt keinen `speech.provider`: HaulCue verwendet ausschließlich NVDA.
@@ -111,9 +153,8 @@ Crashberichte enthalten Zeitpunkt, Fehlertyp und Fehlernummer, keine Fahrdaten
 oder Exception-Nachricht. Ein unbeschreibbarer Ordner kann keinen Bericht erhalten.
 
 Über Windows+B, die Pfeiltasten zum HaulCue-Symbol und die Kontextmenütaste oder
-Umschalt+F10 erreichen Sie das native Tray-Menü. Es enthält in diesem Teststand
-Verbindungsstatus, NVDA-Test, Konfiguration, Logs, Aufnahme starten/stoppen,
-Über HaulCue, Neustart und Beenden. Öffnen der Konfiguration zeigt zunächst
+Umschalt+F10 erreichen Sie das native Tray-Menü; seine Einträge und das
+Hauptfenster beschreibt die [Diagnose](diagnostics.de.md). Öffnen der Konfiguration zeigt zunächst
 die Neustarterinnerung; diese bewusst gewählte Aktion darf den Fokus wechseln.
 Von einem geöffneten Unterordner führt Alt+Pfeil hoch zum gemeinsamen Datenordner.
 

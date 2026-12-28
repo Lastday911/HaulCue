@@ -1,5 +1,24 @@
 # HaulCue: configuration (schema 1)
 
+## Settings in the window
+
+All settings are in the HaulCue window under “Settings”: language, units,
+automatic announcements, shortcuts, the paths to the NVDA copy and the map import
+program, and the diagnostic recording options. There is no need to edit the file.
+
+- “Save and restart” writes the file and restarts HaulCue. “Save only” writes it;
+  the changes then apply from the next start.
+- A duplicate or occupied shortcut and a path without a prepared NVDA copy are
+  reported before saving. The file then stays unchanged.
+- The previous file stays as `config.json.bak`. Every save replaces that backup.
+- If the file was changed elsewhere in the meantime, HaulCue does not save.
+  Restart HaulCue and make the change again.
+- If a setting or the NVDA copy prevents HaulCue from starting, a window opens
+  with only the settings and the reason. Correct it and choose “Save and start”.
+  It stays closed while ETS2 is in the foreground.
+
+## The file
+
 `config.json` normally lives in `%LOCALAPPDATA%\HaulCue`. With `portable.flag`
 next to the EXE it lives in the adjacent `data` directory instead. First startup
 creates a complete default file and announces its path. Changes apply only after
@@ -10,7 +29,9 @@ restarting HaulCue, never during a drive. NVDA does not need a restart.
   "schemaVersion": 1,
   "language": "auto",
   "units": "metric",
+  "openWindowAtStart": true,
   "nvdaPortablePath": "NVDA/nvda.exe",
+  "mapImportPath": "MapImport/HaulCue.MapImport.exe",
   "hotkeys": {
     "shortStatus": "Ctrl+Shift+Windows+S",
     "fullStatus": "Ctrl+Shift+Windows+U",
@@ -21,9 +42,12 @@ restarting HaulCue, never during a drive. NVDA does not need a restart.
     "damage": "Ctrl+Shift+Windows+D",
     "vehicle": "Ctrl+Shift+Windows+V",
     "trailers": "Ctrl+Shift+Windows+A",
-    "distance": "Ctrl+Shift+Windows+K"
+    "distance": "Ctrl+Shift+Windows+K",
+    "servicesAhead": "Ctrl+Shift+Windows+R",
+    "nearestRoad": "Ctrl+Shift+Windows+Z"
   },
-  "diagnostics": { "includeNames": false },
+  "diagnostics": { "includeNames": false, "includePosition": false },
+  "serviceAnnouncements": { "fuel": "always", "rest": "always" },
   "thresholds": { "fuelPercent": [20, 10, 5], "wearPercent": [5, 10, 25, 50] }
 }
 ```
@@ -33,11 +57,27 @@ restarting HaulCue, never during a drive. NVDA does not need a restart.
   `de` and `en` explicitly override it.
 - Units: `metric` or `imperial`, independently of language. Imperial fuel amounts
   use US gallons.
+- `openWindowAtStart`: `true` (default) opens the HaulCue window at startup unless
+  ETS2 is in the foreground. `false` starts in the notification area only.
+- `mapImportPath`: path to the separate map import program for the “Import map”
+  button. Relative paths start at the folder of HaulCue.exe. HaulCue does not
+  include that program and starts it only on a click.
 - Hotkeys: see [keyboard shortcuts](hotkeys.en.md). Ctrl alone stops speech and
   has no configurable hotkey entry.
 - `diagnostics.includeNames`: only explicit `true` permits full names in a
-  user-started recording. This setting does not start recording; use the tray
-  command. `false` is the safe default.
+  user-started recording. This setting does not start recording; use the window
+  or the tray command. `false` is the safe default.
+- `diagnostics.includePosition`: only explicit `true` writes the truck's
+  position in the game world into a user-started recording. It is independent
+  of `includeNames`. `false` is the safe default.
+- `serviceAnnouncements.fuel` and `serviceAnnouncements.rest`: when fuel
+  stations and rest stops ahead are announced automatically. `always` (default)
+  announces every reachable place. `whenNeeded` announces fuel stations at 25
+  percent fuel or less or with an unknown fuel level, and rest stops once the
+  next rest is due within 120 game minutes. `off` disables the announcement; the
+  R query stays available. An unknown value is reported and keeps that
+  announcement off. The feature needs the local map index, see
+  [keyboard shortcuts](hotkeys.en.md).
 - Confirmed percentage thresholds are fixed in 0.1. Different arrays produce a
   warning and use the defaults above, not modified warning rules.
 - There is no `speech.provider`: only NVDA is supported.
@@ -107,8 +147,8 @@ data root are not deleted. Crash reports contain time, exception type and error
 number, not driving data or exception messages. Unwritable storage cannot hold a report.
 
 Press Windows+B, select HaulCue with arrow keys, then use the context-menu key or
-Shift+F10. The native tray provides connection status, NVDA test, configuration,
-logs, recording start/stop, About HaulCue, restart and exit. Opening
+Shift+F10; see [diagnostics](diagnostics.en.md) for its commands and the main
+window. Opening
 configuration first shows the restart reminder; this deliberate action may move
 focus. Alt+Up from an opened subfolder reaches the shared data root.
 

@@ -330,6 +330,100 @@ public sealed class AnnouncementQueueTests
     }
 
     [Fact]
+    public async Task Critical_connection_and_automatic_messages_wait_for_an_active_guidance_announcement()
+    {
+        var backend = new ControlledSpeechBackend(
+            blockFirstMessage: true,
+            releaseFirstOnCancel: false);
+        await using var queue = new AnnouncementQueue(backend, AllowOutput.Instance);
+        var guidance = queue.AnnounceAsync(
+            new Announcement(MessagePriority.Guidance, "fuel station ahead")).AsTask();
+        await backend.FirstMessageStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var critical = queue.AnnounceAsync(
+            new Announcement(MessagePriority.Critical, "critical fuel")).AsTask();
+        var connection = queue.AnnounceAsync(
+            new Announcement(MessagePriority.ConnectionOrJob, "job delivered")).AsTask();
+        var automatic = queue.AnnounceAsync(
+            new Announcement(MessagePriority.Automatic, "fuel warning")).AsTask();
+
+        Assert.Equal(0, backend.CancelCount);
+        Assert.False(guidance.IsCompleted);
+        Assert.Equal(["fuel station ahead"], backend.Messages);
+        backend.ReleaseFirstMessage();
+
+        await Task.WhenAll(guidance, critical, connection, automatic).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(
+            ["speak:fuel station ahead", "speak:critical fuel", "speak:job delivered", "speak:fuel warning"],
+            backend.Operations);
+    }
+
+    [Fact]
+    public async Task An_explicit_query_interrupts_an_active_guidance_announcement()
+    {
+        var backend = new ControlledSpeechBackend(blockFirstMessage: true);
+        await using var queue = new AnnouncementQueue(backend, AllowOutput.Instance);
+        var guidance = queue.AnnounceAsync(
+            new Announcement(MessagePriority.Guidance, "fuel station ahead")).AsTask();
+        await backend.FirstMessageStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var manual = queue.AnnounceAsync(
+            new Announcement(MessagePriority.Manual, "manual answer")).AsTask();
+
+        await Task.WhenAll(guidance, manual).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(
+            ["speak:fuel station ahead", "cancel", "speak:manual answer"],
+            backend.Operations);
+    }
+
+    [Fact]
+    public async Task Stop_interrupts_an_active_guidance_announcement()
+    {
+        var backend = new ControlledSpeechBackend(blockFirstMessage: true);
+        await using var queue = new AnnouncementQueue(backend, AllowOutput.Instance);
+        var guidance = queue.AnnounceAsync(
+            new Announcement(MessagePriority.Guidance, "fuel station ahead")).AsTask();
+        await backend.FirstMessageStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await queue.StopAsync();
+
+        await guidance.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(1, backend.CancelCount);
+    }
+
+    [Theory]
+    [InlineData(MessagePriority.Automatic)]
+    [InlineData(MessagePriority.ConnectionOrJob)]
+    [InlineData(MessagePriority.Manual)]
+    public async Task A_guidance_announcement_never_cuts_off_other_speech(MessagePriority earlier)
+    {
+        var backend = new ControlledSpeechBackend(blockFirstMessage: false);
+        await using var queue = new AnnouncementQueue(backend, AllowOutput.Instance);
+        await queue.AnnounceAsync(new Announcement(earlier, "earlier message"));
+        var cancelsBefore = backend.CancelCount;
+
+        await queue.AnnounceAsync(new Announcement(MessagePriority.Guidance, "fuel station ahead"));
+
+        Assert.Equal(cancelsBefore, backend.CancelCount);
+        Assert.Equal(["earlier message", "fuel station ahead"], backend.Messages);
+    }
+
+    [Fact]
+    public async Task After_a_finished_guidance_announcement_a_critical_message_interrupts_automatic_speech_as_before()
+    {
+        var backend = new ControlledSpeechBackend(blockFirstMessage: false);
+        await using var queue = new AnnouncementQueue(backend, AllowOutput.Instance);
+        await queue.AnnounceAsync(new Announcement(MessagePriority.Guidance, "fuel station ahead"));
+        await queue.AnnounceAsync(new Announcement(MessagePriority.Automatic, "long automatic message"));
+
+        await queue.AnnounceAsync(new Announcement(MessagePriority.Critical, "critical fuel"));
+
+        Assert.Equal(
+            ["speak:fuel station ahead", "speak:long automatic message", "cancel", "speak:critical fuel"],
+            backend.Operations);
+    }
+
+    [Fact]
     public async Task Locking_windows_cancels_active_critical_speech()
     {
         var backend = new ControlledSpeechBackend(blockFirstMessage: true);

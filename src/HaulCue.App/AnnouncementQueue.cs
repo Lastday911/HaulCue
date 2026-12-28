@@ -541,7 +541,9 @@ internal sealed class AnnouncementQueue : IAnnouncementOutput, IDisposable, IAsy
                 ClearActiveUnderLock(item);
                 if (failure is null && !item.Completion.Task.IsCompleted)
                 {
-                    if (item.Announcement.Priority != MessagePriority.Critical)
+                    // Critical and guidance speech return only when NVDA has
+                    // finished them, so nothing of them can still be speaking.
+                    if (item.Announcement.Priority is not (MessagePriority.Critical or MessagePriority.Guidance))
                     {
                         unboundedNvdaPriority = HigherPriority(
                             unboundedNvdaPriority,
@@ -619,6 +621,8 @@ internal sealed class AnnouncementQueue : IAnnouncementOutput, IDisposable, IAsy
             MessagePriority.Manual => incoming is MessagePriority.Critical or MessagePriority.Manual,
             MessagePriority.ConnectionOrJob => incoming <= MessagePriority.Manual,
             MessagePriority.Automatic => incoming < MessagePriority.Automatic,
+            // Only the driver's own explicit query cuts guidance off.
+            MessagePriority.Guidance => incoming == MessagePriority.Manual,
             _ => false,
         };
     }
@@ -742,7 +746,8 @@ internal sealed class AnnouncementQueue : IAnnouncementOutput, IDisposable, IAsy
         if (activeItem is { } item
             && item.Announcement.Priority != MessagePriority.Critical
             && (incoming == MessagePriority.Manual
-                || incoming < item.Announcement.Priority))
+                || (item.Announcement.Priority != MessagePriority.Guidance
+                    && incoming < item.Announcement.Priority)))
         {
             item.Supersede();
         }

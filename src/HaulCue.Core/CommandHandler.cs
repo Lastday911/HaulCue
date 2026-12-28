@@ -6,7 +6,9 @@ public static class CommandHandler
         HotkeyCommand command,
         TelemetrySnapshot current,
         OutputLanguage language,
-        UnitSystem units = UnitSystem.Metric)
+        UnitSystem units = UnitSystem.Metric,
+        IServiceMapSource? services = null,
+        Func<string, bool>? copyText = null)
     {
         ArgumentNullException.ThrowIfNull(current);
 
@@ -51,6 +53,10 @@ public static class CommandHandler
                 new Announcement(MessagePriority.Manual, new StatusFormatter(language, units).FormatShort(current)),
             HotkeyCommand.FullStatus =>
                 new Announcement(MessagePriority.Manual, new StatusFormatter(language, units).FormatFull(current)),
+            HotkeyCommand.ServicesAhead =>
+                new Announcement(MessagePriority.Manual, new ServiceAheadFormatter(language, units).Query(services, current)),
+            HotkeyCommand.NearestRoad =>
+                new Announcement(MessagePriority.Manual, new NearestRoadFormatter(language, units).Query(services, current, copyText)),
             _ => throw new ArgumentOutOfRangeException(nameof(command), command, "Unsupported command."),
         };
 

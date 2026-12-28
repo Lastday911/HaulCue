@@ -12,6 +12,7 @@ internal static class Program
     {
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         ApplicationConfiguration.Initialize();
+        Application.SetColorMode(SystemColorMode.System);
         var outputGuard = new WindowsInputDesktopGuard();
         var interaction = new WindowsPluginFailureInteraction(Path.Combine(AppContext.BaseDirectory, "docs"));
         var failures = new LifecycleFailureHandler(null, outputGuard, interaction);
@@ -60,28 +61,37 @@ internal static class Program
         var settings = configuration.Result.Settings;
         using var log = new TechnicalLog(storage.Logs);
         log.Write(TechnicalEvent.Started);
-        using var recorder = new DiagnosticRecorder(storage.Diagnostics, settings.Diagnostics.IncludeNames);
+        using var recorder = new DiagnosticRecorder(storage.Diagnostics, settings.Diagnostics.IncludeNames,
+            includePosition: settings.Diagnostics.IncludePosition);
         // NVDA not answering at runtime no longer ends HaulCue; the log keeps the evidence.
-        var speech = new NvdaControllerClient((available, nativeErrorCode) => log.Write(
-            available ? TechnicalEvent.SpeechRestored : TechnicalEvent.SpeechUnavailable,
-            errorCode: nativeErrorCode));
+        bool speechAvailable = true;
+        var speech = new NvdaControllerClient((available, nativeErrorCode) =>
+        {
+            Volatile.Write(ref speechAvailable, available);
+            log.Write(available ? TechnicalEvent.SpeechRestored : TechnicalEvent.SpeechUnavailable, errorCode: nativeErrorCode);
+        });
+        var startupNotice = new StartupProblemNotice(interaction, interaction);
         var nvdaStartup = new NvdaStartupCoordinator(
             new FileNvdaStartupFailureStore(directory),
-            interaction,
+            startupNotice,
             outputGuard,
             TimeProvider.System);
-        var portableNvda = new PortableNvdaStartup(
-            new WindowsPortableNvdaRuntime(speech, outputGuard), TimeProvider.System, AppContext.BaseDirectory);
+        var portableRuntime = new WindowsPortableNvdaRuntime(speech, outputGuard);
+        var portableNvda = new PortableNvdaStartup(portableRuntime, TimeProvider.System, AppContext.BaseDirectory);
+        var language = OutputLanguageResolver.Resolve(settings.Language);
+        var history = new MessageHistory(outputGuard);
         // Do not replace the user's screen reader using a configuration rejected as fatal.
         if (!nvdaStartup.TryEnsureAvailable(speech, settings.Language,
             configuration.Result.IsFatal ? null : () => portableNvda.EnsureRunning(settings.NvdaPortablePath)))
         {
             Environment.ExitCode = 1;
-            return false;
+            return OfferRepair(language == OutputLanguage.English
+                ? "HaulCue did not start. Check the path to the portable NVDA copy below, then save and start."
+                : "HaulCue ist nicht gestartet. Unten den Pfad zur portablen NVDA-Kopie prüfen, dann speichern und starten.",
+                SettingsField.NvdaPath);
         }
 
         failures.PresentPending(OutputLanguageResolver.Resolve(settings.Language));
-        var history = new MessageHistory(outputGuard);
         using var output = new AnnouncementQueue(new WrittenSpeechBackend(speech, history), outputGuard);
         var failureCoordinator = new PluginFailureCoordinator(
             new FilePluginFailureStore(directory, logDirectory: storage.Logs,
@@ -95,6 +105,10 @@ internal static class Program
             telemetry,
             processDetector,
             TimeProvider.System);
+        // Read-only local map index from the separate import program.
+        // Without it the service announcements stay silent.
+        var serviceMap = new ServiceMapStore(
+            ServiceMapStore.DefaultFiles(storage.Root), new RunningGameVersion(TimeProvider.System).Get);
         var application = new ApplicationLifecycle(
             telemetry,
             output,
@@ -102,13 +116,18 @@ internal static class Program
             outputGuard,
             ruleEngine: new TelemetryRuleEngine([
                 new FuelWarningRule(OutputLanguageResolver.Resolve(settings.Language)),
-                new WearWarningRule(OutputLanguageResolver.Resolve(settings.Language))]),
+                new WearWarningRule(OutputLanguageResolver.Resolve(settings.Language))],
+                [new ServiceAheadRule(serviceMap, settings.ServiceAnnouncements,
+                    OutputLanguageResolver.Resolve(settings.Language), settings.Units)]),
             connectionAnnouncements: new ConnectionAnnouncements(OutputLanguageResolver.Resolve(settings.Language), TimeProvider.System),
             observeDiagnostic: (update, allowed, checkpoint) =>
             {
                 log.Observe(update);
                 recorder.Observe(update, allowed, checkpoint);
-            });
+            },
+            serviceMap: serviceMap,
+            // The "nearest road" query hands a console command to the clipboard.
+            copyText: WindowsClipboard.TrySetText);
         var commands = Channel.CreateUnbounded<HotkeyCommand>(
             new UnboundedChannelOptions
             {
@@ -118,15 +137,30 @@ internal static class Program
             });
         using var cancellation = new CancellationTokenSource();
         var hotkeyStartup = new HotkeyStartup(
-            directory, output, outputGuard, interaction, OutputLanguageResolver.Resolve(settings.Language));
+            directory, output, outputGuard, startupNotice, OutputLanguageResolver.Resolve(settings.Language));
         hotkeyStartup.PresentPending();
+        startupNotice.StartIsPrevented = configuration.Result.IsFatal;
         GlobalHotkeyWindow? registeredHotkeys = null;
-        if (!hotkeyStartup.TryStart(configuration, bindings => registeredHotkeys = new GlobalHotkeyWindow(
-                bindings, command => commands.Writer.TryWrite(command)),
+        var startupProblem = configuration.Result.Errors.Count > 0 ? DescribeErrors() : null;
+        if (!hotkeyStartup.TryStart(configuration, bindings =>
+                {
+                    try
+                    {
+                        registeredHotkeys = new GlobalHotkeyWindow(bindings, command => commands.Writer.TryWrite(command));
+                    }
+                    catch (HotkeyConfigurationException)
+                    {
+                        startupNotice.StartIsPrevented = true;
+                        throw;
+                    }
+                },
                 _ => nvdaStartup.HandleRuntimeFailure(settings.Language)))
         {
             Environment.ExitCode = 1;
-            return false;
+            return OfferRepair(language == OutputLanguage.English
+                ? "HaulCue did not start. Correct the setting below, then save and start. The previous file stays as config.json.bak."
+                : "HaulCue ist nicht gestartet. Unten die Einstellung korrigieren, dann speichern und starten. Die bisherige Datei bleibt als config.json.bak erhalten.",
+                SettingsField.Hotkey);
         }
         using var hotkey = registeredHotkeys!;
         var applicationTask = application.RunAsync(
@@ -149,9 +183,30 @@ internal static class Program
         bool restartRequested = false;
         Task trayAction = Task.CompletedTask;
         using var trayTaskScope = new ApplicationTaskScope(() => trayAction, StopCommandInput);
-        var language = OutputLanguageResolver.Resolve(settings.Language);
-        MessageWindow? messageWindow = null;
-        using var tray = new ApplicationTray(OutputLanguageResolver.Resolve(settings.Language), outputGuard, command =>
+        Task mapImportTask = Task.CompletedTask;
+        using var mapImportScope = new ApplicationTaskScope(() => mapImportTask, StopCommandInput);
+        var indexInUse = ServiceMapStore.DefaultFiles(storage.Root)[0];
+        var mapImport = new MapImport(settings.MapImportPath, AppContext.BaseDirectory,
+            // An index next to portable data wins at startup, so a new import has to replace that one.
+            File.Exists(indexInUse) ? Path.GetDirectoryName(indexInUse) : null);
+        MainWindow window = null!; // Assigned before the message loop can run any command.
+        using var openedWindow = window = new MainWindow(language, outputGuard, new MainWindowActions
+        {
+            State = () => new(telemetry.Current.Status, Volatile.Read(ref speechAvailable), serviceMap.State,
+                mapImport.IsRunning, recorder.IsRecording),
+            Queries = command => commands.Writer.TryWrite(command),
+            Commands = RunCommand,
+            History = history,
+            Settings = CreateSettingsStore(settings.Hotkeys.Select(x => x.Chord)),
+            Language = language,
+        }, settings, configuration.Result.Errors.Count == 0 ? null : (language == OutputLanguage.English
+            ? "The configuration file contains errors. Saving replaces it; the previous file stays as config.json.bak.\n"
+            : "Die Konfigurationsdatei enthält Fehler. Speichern ersetzt sie; die bisherige Datei bleibt als config.json.bak erhalten.\n")
+            + DescribeErrors());
+        using var tray = new ApplicationTray(language, outputGuard, RunCommand,
+            () => telemetry.Current.Status, () => recorder.IsRecording);
+
+        void RunCommand(TrayCommand command)
         {
             try
             {
@@ -169,13 +224,34 @@ internal static class Program
                     case TrayCommand.ShowMessages:
                         ShowMessages();
                         break;
+                    case TrayCommand.OpenWindow:
+                        window.Open();
+                        break;
+                    case TrayCommand.OpenSettings:
+                        window.Open(WindowPage.Settings);
+                        break;
+                    case TrayCommand.OpenRecordings:
+                        OpenPath(storage.Diagnostics);
+                        break;
+                    case TrayCommand.ImportMap:
+                        if (mapImport.IsRunning) break;
+                        if (mapImport.IsAvailable) mapImportTask = ImportMapAsync();
+                        else
+                        {
+                            MessageBox.Show(language == OutputLanguage.English
+                                ? "The map import program was not found. Choose it in the settings, then save and restart."
+                                : "Das Kartenimportprogramm wurde nicht gefunden. In den Einstellungen auswählen, dann speichern und neu starten.",
+                                "HaulCue", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                            window.OpenMapImportSetting();
+                        }
+                        break;
                     case TrayCommand.ToggleRecording:
                         if (trayAction.IsCompleted) trayAction = ToggleRecordingAsync();
                         break;
                     case TrayCommand.About:
                         MessageBox.Show("HaulCue " + BuildIdentity.Version + (language == OutputLanguage.English
-                            ? "\nLocal ETS2 telemetry information. NVDA only. Private, unsigned test build. No automatic uploads."
-                            : "\nLokale ETS2-Telemetrieinformationen. Ausschließlich NVDA. Privater, unsignierter Teststand. Keine automatischen Uploads."),
+                            ? "\nLocal ETS2 telemetry information. NVDA only. Unsigned pre-release build. No automatic uploads."
+                            : "\nLokale ETS2-Telemetrieinformationen. Ausschließlich NVDA. Unsignierte Vorabversion. Keine automatischen Uploads."),
                             "HaulCue", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         break;
                     case TrayCommand.Restart:
@@ -204,18 +280,27 @@ internal static class Program
             {
                 failures.Report(error, OutputLanguageResolver.Resolve(settings.Language));
             }
-        }, () => telemetry.Current.Status, () => recorder.IsRecording);
+        }
+
+        async Task ImportMapAsync()
+        {
+            try
+            {
+                await SpeakTray(language == OutputLanguage.English
+                    ? "Map import started. This takes about a minute."
+                    : "Kartenimport gestartet. Das dauert etwa eine Minute.").ConfigureAwait(false);
+                var result = await mapImport.RunAsync(cancellation.Token).ConfigureAwait(false);
+                await SpeakTray(MapImport.Describe(result, language)).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        }
 
         Task SpeakTray(string text) => output.AnnounceAsync(new Announcement(MessagePriority.Manual, text), cancellation.Token).AsTask();
 
         void ShowMessages(string? text = null)
         {
             if (!outputGuard.IsOutputAllowed) return;
-            if (messageWindow is null || messageWindow.IsDisposed)
-                messageWindow = new MessageWindow(language, outputGuard, history.Read);
-            messageWindow.SetText(text ?? history.Read());
-            messageWindow.Show();
-            messageWindow.Activate(); // Explicit tray action only.
+            window.ShowMessages(text ?? history.Read()); // Explicit tray or button action only.
         }
 
         async Task TestNvdaAsync()
@@ -228,7 +313,7 @@ internal static class Program
             {
                 // Let the menu/focus events settle before NVDA receives the test.
                 await Task.Delay(500, cancellation.Token).ConfigureAwait(false);
-                if (!outputGuard.IsOutputAllowed || messageWindow is null || messageWindow.IsDisposed) return;
+                if (!outputGuard.IsOutputAllowed || !window.Visible) return;
                 // The speech backend already bounds native calls; do not add an unbounded availability RPC here.
                 // Unlike every other message, the test must show that NVDA did not take it.
                 await output.AnnounceAsync(new Announcement(MessagePriority.Manual, text), reportUnavailable: true, cancellation.Token)
@@ -243,18 +328,14 @@ internal static class Program
                 var errorCode = error is SpeechUnavailableException unavailable ? unavailable.NativeErrorCode : error.HResult;
                 failureText += errorCode.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 history.Add(failureText);
-                var window = messageWindow;
-                if (window is { IsDisposed: false })
+                try
                 {
-                    try
+                    window.BeginInvoke(() =>
                     {
-                        window.BeginInvoke(() =>
-                        {
-                            if (!window.IsDisposed && outputGuard.IsOutputAllowed) window.SetText(failureText);
-                        });
-                    }
-                    catch (InvalidOperationException) { /* The user closed the window during the test. */ }
+                        if (!window.IsDisposed && outputGuard.IsOutputAllowed) window.ReplaceMessageText(failureText);
+                    });
                 }
+                catch (InvalidOperationException) { /* HaulCue ended during the test. */ }
             }
         }
 
@@ -312,11 +393,11 @@ internal static class Program
                 log.Write(TechnicalEvent.Connection, loggedStatus);
             }
             if (recorder.IsRecording) reportedRecordingStop = null;
-            if (trayAction.IsFaulted)
+            if (trayAction.IsFaulted || mapImportTask.IsFaulted)
             {
                 // The error dialog pumps messages; a running timer would re-enter here.
                 applicationTimer.Stop();
-                HandleApplicationFailure(trayAction.Exception!.GetBaseException());
+                HandleApplicationFailure((trayAction.Exception ?? mapImportTask.Exception)!.GetBaseException());
                 StopCommandInput();
                 Application.ExitThread();
                 return;
@@ -349,6 +430,7 @@ internal static class Program
                 var text = OutputLanguageResolver.Resolve(settings.Language) == OutputLanguage.English
                     ? "HaulCue is already running." : "HaulCue läuft bereits.";
                 duplicateNotice = output.AnnounceAsync(new Announcement(MessagePriority.Manual, text)).AsTask();
+                if (!interaction.IsEts2Foreground) window.Open();
             }
             if (applicationSupervisor.Poll())
             {
@@ -365,10 +447,11 @@ internal static class Program
         {
             pollTimer.Start();
             applicationTimer.Start();
+            // Starting HaulCue is a request to see it, but a running drive keeps the focus.
+            if (settings.OpenWindowAtStart && !interaction.IsEts2Foreground) window.Open();
             Application.Run();
         }
         applicationTimer.Stop();
-        messageWindow?.Dispose();
         StopCommandInput();
 
         if (!applicationSupervisor.CompletionObserved)
@@ -387,6 +470,45 @@ internal static class Program
         }
         log.Write(TechnicalEvent.Stopped);
         return restartRequested && Environment.ExitCode == 0;
+
+        string DescribeErrors() => string.Join('\n', configuration.Result.Errors.Select(x => $"{x.Field}: {x.Describe(language)}"));
+
+        SettingsStore CreateSettingsStore(IEnumerable<HotkeyChord> ownChords) => new(storage.Configuration, language, ownChords,
+            GlobalHotkeyWindow.IsFree, path =>
+            {
+                try { return portableRuntime.IsPortableCopyPresent(PortableNvdaStartup.ResolvePath(path, AppContext.BaseDirectory)); }
+                catch (PortableNvdaStartupException) { return false; }
+            });
+
+        // A wrong setting must be repairable without editing the file by hand. The
+        // window also gives the reason for the failed start; it never opens over ETS2.
+        bool OfferRepair(string advice, SettingsField field)
+        {
+            if (!outputGuard.IsOutputAllowed || interaction.IsEts2Foreground) return false;
+            var start = false;
+            MainWindow? repair = null;
+            repair = new MainWindow(language, outputGuard, new MainWindowActions
+            {
+                State = () => new(TelemetryStatus.Disconnected, false, ServiceMapState.Loading),
+                Queries = _ => { },
+                Commands = command =>
+                {
+                    if (command != TrayCommand.Restart) return;
+                    start = true;
+                    repair!.Close();
+                },
+                History = history,
+                Settings = CreateSettingsStore([]),
+                Language = language,
+            }, settings, repairNotice: string.Join(Environment.NewLine, advice, startupNotice.Message).TrimEnd());
+            using (repair)
+            {
+                repair.Shown += (_, _) => { repair.Activate(); repair.FocusSetting(field); repair.AnnounceNotice(); };
+                Application.Run(repair);
+            }
+            if (start) Environment.ExitCode = 0;
+            return start;
+        }
     }
 
     private static void ApplyConnectionTick(

@@ -5,11 +5,11 @@ namespace HaulCue.Protocol.Tests;
 public sealed class ProtocolV1LayoutTests
 {
     [Fact]
-    public void Version_1_0_has_a_byte_exact_top_level_layout()
+    public void Version_1_1_keeps_the_byte_exact_top_level_layout_of_1_0()
     {
         Assert.Equal(@"Local\HaulCue.Telemetry.v1", TelemetryProtocolV1.MappingName);
         Assert.Equal(1, TelemetryProtocolV1.MajorVersion);
-        Assert.Equal(0, TelemetryProtocolV1.MinorVersion);
+        Assert.Equal(1, TelemetryProtocolV1.MinorVersion);
         Assert.Equal(256, TelemetryProtocolV1.HeaderSize);
         Assert.Equal(256, TelemetryProtocolV1.SnapshotOffset);
         Assert.Equal(8_192, TelemetryProtocolV1.SnapshotSize);
@@ -248,6 +248,32 @@ public sealed class ProtocolV1LayoutTests
     }
 
     [Fact]
+    public void Minor_1_places_the_world_block_in_the_formerly_reserved_tail()
+    {
+        Assert.Equal(TelemetryProtocolV1.SnapshotTrailerArrayEnd, TelemetryProtocolV1.SnapshotWorldOffset);
+        Assert.Equal(7_168, TelemetryProtocolV1.SnapshotWorldOffset);
+        Assert.Equal(64, TelemetryProtocolV1.SnapshotWorldSize);
+        Assert.True(
+            TelemetryProtocolV1.SnapshotWorldOffset + TelemetryProtocolV1.SnapshotWorldSize
+                <= TelemetryProtocolV1.MinimumCompatibleSnapshotSize);
+        Assert.Equal(
+            [0, 8, 16, 24, 28, 32, 36, 40],
+            new[]
+            {
+                TelemetryProtocolV1.WorldPositionXOffset,
+                TelemetryProtocolV1.WorldPositionYOffset,
+                TelemetryProtocolV1.WorldPositionZOffset,
+                TelemetryProtocolV1.WorldHeadingOffset,
+                TelemetryProtocolV1.WorldPitchOffset,
+                TelemetryProtocolV1.WorldRollOffset,
+                TelemetryProtocolV1.WorldRestStopMinutesOffset,
+                TelemetryProtocolV1.WorldReservedOffset,
+            });
+        Assert.Equal(1UL << 31, (ulong)SnapshotValidity.WorldPlacement);
+        Assert.Equal(1UL << 32, (ulong)SnapshotValidity.RestStop);
+    }
+
+    [Fact]
     public void Compatibility_minimums_are_explicit()
     {
         Assert.Equal(0x0045_5543_4C55_4148UL, TelemetryProtocolV1.MagicLittleEndian);
@@ -266,7 +292,7 @@ public sealed class ProtocolV1LayoutTests
         ulong[] trailerState = Enum.GetValues<TrailerState>().Skip(1).Select(value => (ulong)value).ToArray();
         ulong[] eventValidity = Enum.GetValues<EventValidity>().Skip(1).Select(value => (ulong)value).ToArray();
 
-        Assert.Equal(Enumerable.Range(0, 31).Select(bit => 1UL << bit), snapshotValidity);
+        Assert.Equal(Enumerable.Range(0, 33).Select(bit => 1UL << bit), snapshotValidity);
         Assert.Equal(Enumerable.Range(0, 21).Select(bit => 1UL << bit), snapshotState);
         Assert.Equal(Enumerable.Range(0, 12).Select(bit => 1UL << bit), trailerValidity);
         Assert.Equal([1UL], trailerState);

@@ -6,6 +6,7 @@ internal sealed class MessageHistory(IOutputGuard guard)
 {
     private readonly object gate = new();
     private readonly Queue<string> messages = new();
+    private long version;
     private long generation = (guard as IContinuouslyMonitoredOutputGuard)?.SuppressionGeneration ?? 0;
 
     public void Add(string text)
@@ -15,6 +16,7 @@ internal sealed class MessageHistory(IOutputGuard guard)
             if (!CheckAccess()) return;
             if (messages.Count == 100) messages.Dequeue();
             messages.Enqueue(text.Length <= 4000 ? text : text[..4000] + "…");
+            version++;
         }
     }
 
@@ -23,11 +25,21 @@ internal sealed class MessageHistory(IOutputGuard guard)
         lock (gate) return CheckAccess() ? string.Join(Environment.NewLine + Environment.NewLine, messages) : "";
     }
 
+    /// <summary>The newest message and a number that changes with every new or cleared message.</summary>
+    public (long Version, string Text) Latest()
+    {
+        lock (gate) return CheckAccess() ? (version, messages.LastOrDefault() ?? "") : (version, "");
+    }
+
     private bool CheckAccess()
     {
         var allowed = guard.IsOutputAllowed;
         var current = (guard as IContinuouslyMonitoredOutputGuard)?.SuppressionGeneration ?? 0;
-        if (!allowed || current != generation) messages.Clear();
+        if ((!allowed || current != generation) && messages.Count > 0)
+        {
+            messages.Clear();
+            version++;
+        }
         generation = current;
         return allowed;
     }

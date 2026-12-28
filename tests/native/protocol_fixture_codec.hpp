@@ -75,6 +75,9 @@ struct read_result
     std::optional<std::string> trailer_id;
     bool destination_city_truncated{};
     std::vector<std::uint64_t> event_ids;
+    std::optional<std::array<double, 3>> world_position;
+    std::optional<std::array<float, 3>> world_orientation;
+    std::optional<std::int32_t> rest_stop_minutes;
 };
 
 template <typename value_type>
@@ -170,7 +173,7 @@ inline void write_utf8(
         && capacity >= protocol::event_capacity
         && snapshot_end <= event_offset && event_end <= total;
     if (!minimums) { return false; }
-    return minor != 0 || (header == protocol::header_size && total == protocol::frame_size
+    return minor > protocol::minor_version || (header == protocol::header_size && total == protocol::frame_size
         && snapshot_offset_value == protocol::snapshot_offset && snapshot == protocol::snapshot_size
         && event_offset == protocol::event_ring_offset && event_size == protocol::event_record_size
         && capacity == protocol::event_capacity);
@@ -202,7 +205,7 @@ inline void write_utf8(
     const auto event_count = read_scalar<std::uint32_t>(frame, offsetof(protocol::mapping_header, event_slots));
     const auto snapshot_structure = read_scalar<std::uint32_t>(frame, snapshot_base);
     const auto announced_snapshot_size = read_scalar<std::uint32_t>(frame, offsetof(protocol::mapping_header, snapshot_bytes));
-    if ((minor == 0 && snapshot_structure != protocol::snapshot_size)
+    if ((minor <= protocol::minor_version && snapshot_structure != protocol::snapshot_size)
         || snapshot_structure < protocol::snapshot_size || snapshot_structure > announced_snapshot_size)
         return {fixture_error::unsafe_layout};
     const auto trailer_count = read_scalar<std::uint32_t>(frame,
@@ -223,7 +226,7 @@ inline void write_utf8(
             const auto slot = (expected - 1) % event_count;
             const auto offset = event_base + (slot * event_size);
             const auto event_structure = read_scalar<std::uint32_t>(frame, offset);
-            if ((minor == 0 && event_structure != protocol::event_record_size)
+            if ((minor <= protocol::minor_version && event_structure != protocol::event_record_size)
                 || event_structure < protocol::event_record_size || event_structure > event_size)
                 return {fixture_error::unsafe_layout};
             if (read_scalar<std::uint64_t>(frame, offset + offsetof(protocol::event_record, event_id)) != expected)
@@ -257,6 +260,22 @@ inline void write_utf8(
         if ((trailer_validity & required_trailer_bits) == required_trailer_bits)
             result.trailer_id = read_utf8(frame, trailer_offset + offsetof(protocol::trailer_record, id), 64).first;
     }
+    // Bits 31 and 32 were reserved in 1.0, so a minor 0 frame never carries them.
+    const auto world = snapshot_base + offsetof(protocol::telemetry_snapshot, world);
+    if (minor >= 1 && (validity & (1ULL << 31U)) != 0)
+    {
+        result.world_position = std::array{
+            read_scalar<double>(frame, world + offsetof(protocol::world_block, position_x_metres)),
+            read_scalar<double>(frame, world + offsetof(protocol::world_block, position_y_metres)),
+            read_scalar<double>(frame, world + offsetof(protocol::world_block, position_z_metres))};
+        result.world_orientation = std::array{
+            read_scalar<float>(frame, world + offsetof(protocol::world_block, heading_turns)),
+            read_scalar<float>(frame, world + offsetof(protocol::world_block, pitch_turns)),
+            read_scalar<float>(frame, world + offsetof(protocol::world_block, roll_turns))};
+    }
+    if (minor >= 1 && (validity & (1ULL << 32U)) != 0)
+        result.rest_stop_minutes = read_scalar<std::int32_t>(
+            frame, world + offsetof(protocol::world_block, rest_stop_minutes));
     return result;
 }
 
@@ -266,7 +285,7 @@ inline void write_utf8(
     const auto bytes = std::span<std::uint8_t>{frame};
     constexpr std::array<std::uint8_t, 8> magic{'H', 'A', 'U', 'L', 'C', 'U', 'E', 0};
     std::ranges::copy(magic, bytes.begin());
-    write_scalar<std::uint16_t>(bytes, 8, 1); write_scalar<std::uint16_t>(bytes, 10, 0);
+    write_scalar<std::uint16_t>(bytes, 8, 1); write_scalar<std::uint16_t>(bytes, 10, 1);
     write_scalar<std::uint32_t>(bytes, 12, 256); write_scalar<std::uint32_t>(bytes, 16, 24'832);
     write_scalar<std::uint32_t>(bytes, 20, 256); write_scalar<std::uint32_t>(bytes, 24, 8'192);
     write_scalar<std::uint32_t>(bytes, 28, 8'448); write_scalar<std::uint32_t>(bytes, 32, 256);
@@ -277,7 +296,8 @@ inline void write_utf8(
     write_scalar<std::uint64_t>(bytes, 80, 66); write_scalar<std::uint64_t>(bytes, 88, 2);
     write_scalar<std::uint64_t>(bytes, 128, 3);
     write_scalar<std::uint64_t>(bytes, 136,
-        (1ULL << 0U) | (1ULL << 2U) | (1ULL << 16U) | (1ULL << 19U) | (1ULL << 30U));
+        (1ULL << 0U) | (1ULL << 2U) | (1ULL << 16U) | (1ULL << 19U) | (1ULL << 30U)
+            | (1ULL << 31U) | (1ULL << 32U));
 
     constexpr auto snapshot = protocol::snapshot_offset;
     write_scalar<std::uint32_t>(bytes, snapshot, 8'192); write_scalar<std::uint16_t>(bytes, snapshot + 4, 1);
@@ -291,6 +311,11 @@ inline void write_utf8(
     write_utf8(bytes, snapshot + 1'296, cargo_bytes, false);
     std::vector<std::uint8_t> destination(127, static_cast<std::uint8_t>('Z'));
     write_utf8(bytes, snapshot + 1'692, destination, true);
+    constexpr auto world = snapshot + 7'168;
+    write_scalar<double>(bytes, world, -12'345.5); write_scalar<double>(bytes, world + 8, 87.25);
+    write_scalar<double>(bytes, world + 16, 6'789.125); write_scalar<float>(bytes, world + 24, 0.25F);
+    write_scalar<float>(bytes, world + 28, -0.03125F); write_scalar<float>(bytes, world + 32, 0.015625F);
+    write_scalar<std::int32_t>(bytes, world + 36, 437);
     constexpr std::array<std::uint8_t, 10> trailer_bytes{0x74, 0x72, 0x61, 0x69, 0x6c, 0x65, 0x72, 0x2d, 0xc3, 0xa4};
     const auto trailer = snapshot + 2'048;
     write_scalar<std::uint32_t>(bytes, trailer, 512); write_scalar<std::uint32_t>(bytes, trailer + 4, 0);
@@ -398,7 +423,8 @@ inline void write_utf8(
             suite.fixtures.push_back({parts[0], std::move(bytes), expected, sequence});
         }
     }
-    if (!schema_declared || !digest_declared || suite.protocol_major != 1 || suite.protocol_minor != 0)
+    if (!schema_declared || !digest_declared || suite.protocol_major != protocol::major_version
+        || suite.protocol_minor != protocol::minor_version)
         throw std::runtime_error{"Fixture protocol decision does not match implementation."};
     return suite;
 }
@@ -417,6 +443,15 @@ inline void write_utf8(
         || happy.destination_city != std::optional<std::string>{std::string(127, 'Z')}
         || !happy.destination_city_truncated || happy.event_ids.size() != 64
         || happy.event_ids.front() != 3 || happy.event_ids.back() != 66)
+        return false;
+    if (happy.world_position != std::optional{std::array{-12'345.5, 87.25, 6'789.125}}
+        || happy.world_orientation != std::optional{std::array{0.25F, -0.03125F, 0.015625F}}
+        || happy.rest_stop_minutes != std::optional<std::int32_t>{437})
+        return false;
+    const auto legacy = read_fixture(suite.at("legacy-minor-0").bytes, 42);
+    if (legacy.error != fixture_error::ok || legacy.speed_metres_per_second != 22.5
+        || legacy.world_position.has_value() || legacy.world_orientation.has_value()
+        || legacy.rest_stop_minutes.has_value())
         return false;
     const auto invalid_utf8 = read_fixture(suite.at("invalid-utf8").bytes, 42);
     const std::array<std::string_view, 4> invalid_long_utf8{
@@ -437,6 +472,7 @@ inline void write_utf8(
         && invalid_short.error == fixture_error::ok && !invalid_short.trailer_id.has_value()
         && invalid_short.cargo_name == std::optional<std::string>{"M\xC3\xBCnchen \xE2\x86\x92 K\xC3\xB6ln"}
         && missing_validity.error == fixture_error::ok && !missing_validity.speed_metres_per_second.has_value()
+        && !missing_validity.world_position.has_value() && !missing_validity.rest_stop_minutes.has_value()
         && !missing_validity.destination_city.has_value()
         && missing_trailer_presence.error == fixture_error::ok && !missing_trailer_presence.trailer_id.has_value()
         && max_event.error == fixture_error::ok && max_event.event_ids.size() == 1

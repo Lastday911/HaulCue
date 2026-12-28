@@ -22,6 +22,13 @@ public sealed record FuelTelemetry(
     double? AdBlueAmountLitres = null,
     double? AdBlueCapacityLitres = null);
 
+/// <summary>
+/// Truck position in SCS world coordinates: X points east, Y up and Z south, in
+/// map metres. Heading is in turns, counter-clockwise seen from above: 0 is
+/// north, 0.25 west, 0.5 south and 0.75 east.
+/// </summary>
+public sealed record WorldPlacementTelemetry(double X, double Y, double Z, double HeadingTurns);
+
 public sealed record NavigationTelemetry(
     double? RemainingDistanceMetres = null,
     double? RemainingTimeSeconds = null,

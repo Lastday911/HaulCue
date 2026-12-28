@@ -13,7 +13,8 @@ internal sealed record DiagnosticRecord(int Schema, long Sequence, long ElapsedT
 // The telemetry reader only offers immutable updates to a bounded queue. All
 // serialization and disk work happen on the recording worker, never in callbacks.
 internal sealed class DiagnosticRecorder(string directory, bool includeNames = false,
-    TimeProvider? clock = null, long maximumBytes = 250_000_000, Func<string, Stream>? openFile = null) : IDisposable
+    TimeProvider? clock = null, long maximumBytes = 250_000_000, Func<string, Stream>? openFile = null,
+    bool includePosition = false) : IDisposable
 {
     private readonly TimeProvider time = clock ?? TimeProvider.System;
     private readonly object gate = new();
@@ -101,6 +102,10 @@ internal sealed class DiagnosticRecorder(string directory, bool includeNames = f
                 active.Cancel.Token.ThrowIfCancellationRequested();
                 elapsed = entry.Ticks;
                 var update = includeNames ? entry.Update : Redact(entry.Update, key);
+                // Where the truck drove is personal even without any name, so the
+                // position needs its own explicit option.
+                if (!includePosition && update.Snapshot.World is not null)
+                    update = update with { Snapshot = update.Snapshot with { World = null } };
                 // Preserve the real update and all its events. The first entry's
                 // name-free checkpoint reconstructs the pre-update hysteresis state.
                 var bytes = Encode(new(1, sequence + 1, elapsed, update, OutputAllowed: entry.OutputAllowed, RuleState: entry.RuleState));

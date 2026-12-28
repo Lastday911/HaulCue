@@ -12,6 +12,10 @@ ROOT = Path(__file__).resolve().parents[2]
 MODULE = ROOT / "nvda" / "haulcueDrivingKeys" / "appModules" / "eurotrucks2.py"
 
 
+DRIVING_KEYS = (0x25, 0x26, 0x27, 0x28, ord("W"), ord("A"), ord("S"), ord("D"))
+CONTROL_KEYS = (0x11, 0xA2, 0xA3)
+
+
 class Decider:
     def __init__(self):
         self.handlers = []
@@ -88,23 +92,65 @@ class DrivingKeysTests(unittest.TestCase):
                 self.assertIsNone(gesture.speechEffectWhenExecuted)
                 self.assertFalse(gesture.shouldReportAsCommand)
 
-    def test_other_keys_including_both_controls_keep_their_speech_effect(self):
+    def test_every_other_plain_key_continues_speech_and_keeps_its_command_report(self):
+        # A spoken announcement must survive any game key, not only steering.
         for key in range(256):
-            if key in (0x25, 0x26, 0x27, 0x28, 65, 68, 83, 87):
+            if key in DRIVING_KEYS or key in CONTROL_KEYS:
                 continue
+            with self.subTest(key=key):
+                gesture = KeyboardGesture(key)
+                self.execute(gesture)
+                self.assertIsNone(gesture.speechEffectWhenExecuted)
+                self.assertTrue(gesture.shouldReportAsCommand)
+
+    def test_control_alone_keeps_stopping_speech(self):
+        for key in CONTROL_KEYS:
             with self.subTest(key=key):
                 gesture = KeyboardGesture(key)
                 self.execute(gesture)
                 self.assertEqual("cancel", gesture.speechEffectWhenExecuted)
                 self.assertTrue(gesture.shouldReportAsCommand)
 
-    def test_modified_driving_keys_and_haulcue_queries_are_unchanged(self):
-        for modifier in (0x10, 0x11, 0x12, 0x5B, 0x5C, 0xA0, 0xA2, 0xA4):
-            for key in (0x25, 0x26, 0x27, 0x28, 65, 68, 83, 87):
+    def test_combinations_with_control_including_haulcue_queries_keep_stopping_speech(self):
+        for control in CONTROL_KEYS:
+            for key in (0x25, 0x20, 0x0D, ord("W"), ord("G"), ord("R")):
+                with self.subTest(control=control, key=key):
+                    gesture = KeyboardGesture(key, ((control, False),))
+                    self.execute(gesture)
+                    self.assertEqual("cancel", gesture.speechEffectWhenExecuted)
+        # Ctrl+Shift+Windows+G as HaulCue registers it.
+        query = KeyboardGesture(ord("G"), ((0xA2, False), (0xA0, False), (0x5B, True)))
+        self.execute(query)
+        self.assertEqual("cancel", query.speechEffectWhenExecuted)
+
+    def test_other_modifiers_continue_speech_without_silencing_the_command_report(self):
+        for modifier in (0x10, 0x12, 0x5B, 0x5C, 0xA0, 0xA1, 0xA4, 0xA5):
+            for key in (0x25, 0x20, ord("W"), ord("E")):
                 with self.subTest(modifier=modifier, key=key):
                     gesture = KeyboardGesture(key, ((modifier, False),))
                     self.execute(gesture)
-                    self.assertEqual("cancel", gesture.speechEffectWhenExecuted)
+                    self.assertIsNone(gesture.speechEffectWhenExecuted)
+                    self.assertTrue(gesture.shouldReportAsCommand)
+
+    def test_other_keys_are_untouched_outside_the_foreground_game_and_for_bound_scripts(self):
+        space = 0x20
+        self.foreground_pid = 456
+        background = KeyboardGesture(space)
+        self.execute(background)
+        self.assertEqual("cancel", background.speechEffectWhenExecuted)
+        self.foreground_pid = 123
+        self.input_core.manager.isInputHelpActive = True
+        help_mode = KeyboardGesture(space)
+        self.execute(help_mode)
+        self.assertEqual("cancel", help_mode.speechEffectWhenExecuted)
+        self.input_core.manager.isInputHelpActive = False
+        bound = KeyboardGesture(space)
+        bound.script = lambda: None
+        self.execute(bound)
+        self.assertEqual("cancel", bound.speechEffectWhenExecuted)
+        plain = KeyboardGesture(space)
+        self.execute(plain)
+        self.assertIsNone(plain.speechEffectWhenExecuted)
 
     def test_foreground_process_must_match_even_if_nvda_focus_is_stale(self):
         self.foreground_pid = 456

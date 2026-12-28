@@ -71,11 +71,16 @@ public readonly record struct HotkeyChord(uint Modifiers, uint VirtualKey)
         && (VirtualKey is >= 'A' and <= 'Z' or >= '0' and <= '9'
             || (VirtualKey is >= 0x70 and <= 0x87 && VirtualKey != 0x7B));
 
-    public override string ToString()
+    // The file format; TryParse also reads the German names of Describe.
+    public override string ToString() => Format("Ctrl", "Shift");
+
+    public string Describe(OutputLanguage language) => language == OutputLanguage.English ? ToString() : Format("Strg", "Umschalt");
+
+    private string Format(string control, string shift)
     {
         var parts = new List<string>();
-        if ((Modifiers & 2) != 0) parts.Add("Ctrl");
-        if ((Modifiers & 4) != 0) parts.Add("Shift");
+        if ((Modifiers & 2) != 0) parts.Add(control);
+        if ((Modifiers & 4) != 0) parts.Add(shift);
         if ((Modifiers & 8) != 0) parts.Add("Windows");
         if ((Modifiers & 1) != 0) parts.Add("Alt");
         parts.Add(VirtualKey is >= 0x70 and <= 0x87
@@ -147,6 +152,8 @@ public static class HotkeyConfiguration
         new("vehicle", HotkeyCommand.Vehicle, 'V', "Licht und Fahrzeugzustände", "Lights and vehicle states"),
         new("trailers", HotkeyCommand.Trailers, 'A', "Anhänger und Fracht", "Trailers and cargo"),
         new("distance", HotkeyCommand.Distance, 'K', "Kilometerstände", "Odometers"),
+        new("servicesAhead", HotkeyCommand.ServicesAhead, 'R', "Tanken und Schlafen voraus", "Fuel and rest ahead"),
+        new("nearestRoad", HotkeyCommand.NearestRoad, 'Z', "Nächste Straße", "Nearest road"),
     ]);
 
     public static IReadOnlyList<HotkeyBinding> Defaults { get; } = Array.AsReadOnly(

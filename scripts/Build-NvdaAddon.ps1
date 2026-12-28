@@ -9,7 +9,7 @@ $ErrorActionPreference = "Stop"
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $sourceRoot = Join-Path $repositoryRoot "nvda/haulcueDrivingKeys"
 $outputDirectory = Join-Path $repositoryRoot "out/nvda"
-$packagePath = Join-Path $outputDirectory "haulcueDrivingKeys-0.1.0-dev.2.nvda-addon"
+$packagePath = Join-Path $outputDirectory "haulcueDrivingKeys-0.1.0-dev.3.nvda-addon"
 # Explicit allowlist: no user configuration, caches, tests or NVDA binaries.
 $entries = @(
     "appModules/eurotrucks2.py",

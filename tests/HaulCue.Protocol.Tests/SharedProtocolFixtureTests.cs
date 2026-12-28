@@ -1,3 +1,5 @@
+using HaulCue.Telemetry.Protocol;
+
 namespace HaulCue.Protocol.Tests;
 
 public sealed class SharedProtocolFixtureTests
@@ -7,7 +9,7 @@ public sealed class SharedProtocolFixtureTests
     {
         var suite = ProtocolFixtureSuite.Load();
 
-        Assert.Equal((1, 0), suite.ProtocolVersion);
+        Assert.Equal((1, 1), suite.ProtocolVersion);
         Assert.Equal(suite["happy-path"].Bytes, ProtocolFixtureCodec.WriteHappyPath());
 
         foreach (var fixture in suite)
@@ -33,6 +35,35 @@ public sealed class SharedProtocolFixtureTests
         Assert.True(result.DestinationCityTruncated);
         Assert.Equal(new string('Z', 127), result.DestinationCity);
         Assert.Equal(Enumerable.Range(3, 64).Select(value => (ulong)value), result.EventIds);
+    }
+
+    [Fact]
+    public void Happy_path_carries_the_world_block_added_by_minor_1()
+    {
+        var fixture = ProtocolFixtureSuite.Load()["happy-path"];
+
+        var result = ProtocolFixtureCodec.Read(fixture.Bytes, fixture.SequenceAfterCopy);
+
+        Assert.Null(result.Error);
+        Assert.Equal((-12_345.5, 87.25, 6_789.125), result.WorldPosition);
+        Assert.Equal((0.25f, -0.03125f, 0.015625f), result.WorldOrientation);
+        Assert.Equal(437, result.RestStopMinutes);
+    }
+
+    [Fact]
+    public void A_frame_from_a_1_0_writer_stays_readable_and_has_no_world_block()
+    {
+        var fixture = ProtocolFixtureSuite.Load()["legacy-minor-0"];
+
+        var result = ProtocolFixtureCodec.Read(fixture.Bytes, fixture.SequenceAfterCopy);
+
+        Assert.Null(result.Error);
+        Assert.Equal(0, fixture.Bytes[TelemetryProtocolV1.HeaderMinorOffset]);
+        Assert.Equal(22.5, result.SpeedMetresPerSecond);
+        Assert.Equal("München → Köln", result.CargoName);
+        Assert.Null(result.WorldPosition);
+        Assert.Null(result.WorldOrientation);
+        Assert.Null(result.RestStopMinutes);
     }
 
     [Fact]
@@ -97,6 +128,8 @@ public sealed class SharedProtocolFixtureTests
         Assert.Null(result.Error);
         Assert.Null(result.SpeedMetresPerSecond);
         Assert.Null(result.DestinationCity);
+        Assert.Null(result.WorldPosition);
+        Assert.Null(result.RestStopMinutes);
         Assert.Equal("München → Köln", result.CargoName);
     }
 

@@ -1,22 +1,51 @@
-# Tray-Menü und lokale Diagnose
+# Hauptfenster, Tray-Menü und lokale Diagnose
 
-HaulCue hat kein Hauptfenster. Drücken Sie Windows+B, wählen Sie das
+## Hauptfenster
+
+HaulCue öffnet beim Start ein Fenster mit fünf Bereichen. Steht ETS2 im
+Vordergrund, bleibt es zu. Die Liste links wechselt den Bereich mit den
+Pfeiltasten oder per Klick, von überall mit Strg+Tab und Strg+Umschalt+Tab.
+
+- **Übersicht:** Zustand von Telemetrie, NVDA, Kartendaten und
+  Diagnoseaufzeichnung, jeweils mit der passenden Schaltfläche. Außerdem
+  HaulCue neu starten und beenden.
+- **Abfragen:** alle zwölf Abfragen als Schaltflächen mit ihrem Kürzel, darunter
+  die letzte Meldung als Text und „Sprache stoppen“.
+- **Meldungen:** die letzten bis zu 100 Meldungen zum Nachlesen.
+- **Einstellungen:** siehe [Konfiguration](configuration.de.md).
+- **Hilfe:** Anleitungen, Aufzeichnungs- und Logordner, Konfigurationsdatei und
+  die Version.
+
+Schließen oder Escape versteckt das Fenster nur; Kürzel und Ansagen laufen
+weiter. Wieder öffnen: HaulCue.exe noch einmal starten, auf das Symbol im
+Infobereich klicken oder dort „HaulCue öffnen“ wählen. Automatische Meldungen
+öffnen das Fenster nie.
+
+„Karte importieren“ startet das getrennte Kartenimportprogramm, das noch nicht
+veröffentlicht ist. Der Pfad dazu
+steht in den Einstellungen unter „Programme“. Der Import dauert etwa eine
+Minute; danach HaulCue neu starten.
+
+## Tray-Menü
+
+Drücken Sie Windows+B, wählen Sie das
 HaulCue-Symbol und öffnen Sie das Menü mit der Kontextmenütaste oder
 Umschalt+F10. Gegebenenfalls zuerst die ausgeblendeten Symbole öffnen.
 Pfeiltasten wählen einen Eintrag, Eingabe führt ihn aus, Escape schließt.
 NVDA liest die normalen Windows-Menüeinträge. Dieser bewusst angeforderte
 Fokuswechsel ist erlaubt; automatische Meldungen öffnen das Menü niemals.
 
-Das Menü enthält Verbindungsstatus, NVDA testen, Konfigurationsdatei öffnen,
-Logordner öffnen, Diagnoseaufzeichnung starten/stoppen, Über HaulCue,
+Das Menü enthält HaulCue öffnen, Einstellungen, Verbindungsstatus, NVDA testen,
+Meldungen anzeigen, Konfigurationsdatei öffnen, Logordner öffnen,
+Diagnoseaufzeichnung starten/stoppen, Über HaulCue,
 HaulCue neu starten und Beenden. Der Status wird beim Öffnen aktualisiert;
 Auswahl liest ihn über den geschützten NVDA-Ausgabepfad vor. Beim Öffnen der
 Konfiguration erinnert ein Dialog daran, dass Änderungen erst nach Neustart gelten.
 Ein Neustart beendet eine laufende Diagnoseaufzeichnung.
 
-„NVDA testen“ öffnet ein lesbares Fenster mit dem Testsatz „HaulCue NVDA-Sprachtest.“.
+„NVDA testen“ zeigt im Bereich „Meldungen“ den Testsatz „HaulCue NVDA-Sprachtest.“.
 Nach dem Fensterwechsel wird der Satz an NVDA gesendet; erkannte Verbindungsfehler
-werden im Fenster angezeigt. Eine erfolgreiche Übergabe beweist nicht, dass die
+werden dort angezeigt. Eine erfolgreiche Übergabe beweist nicht, dass die
 Sprache tatsächlich hörbar war.
 
 Antwortet NVDA während des Betriebs nicht, etwa bei einem NVDA-Neustart, läuft
@@ -31,7 +60,7 @@ nach 4000 Zeichen gekürzt. „Aktualisieren“ lädt den aktuellen Stand; Tab w
 zwischen Text und Schaltflächen, Escape schließt. Automatische Meldungen öffnen
 kein Fenster und aktualisieren den Lesetext nicht während des Lesens. Der Verlauf
 liegt nur im Arbeitsspeicher, kann Spielnamen enthalten und wird bei erkanntem
-Sperrbildschirm sowie beim Beenden verworfen. Das Lesefenster schließt beim Sperren.
+Sperrbildschirm sowie beim Beenden verworfen.
 
 ## Was gespeichert wird
 
@@ -65,9 +94,12 @@ mehr benötigte Aufnahmen selbst, um den Gesamtplatz zu begrenzen.
 Fracht-, Stadt-, Firmen-, Kennzeichen- und weitere Textwerte werden standardmäßig
 durch zufällig geschlüsselte, innerhalb einer Aufnahme stabile Kennungen ersetzt.
 Dadurch bleiben erkennbare Identitätswechsel für Regeltests erhalten. Der Schlüssel
-wird nicht gespeichert. Nur `diagnostics.includeNames: true` in der JSON-Datei
-und ein Neustart erlauben echte Namen. Auch redigierte Aufnahmen enthalten
-Fahrverläufe und sollten bewusst behandelt werden. Es gibt keinen Upload.
+wird nicht gespeichert. Nur `diagnostics.includeNames: true` in den Einstellungen
+und ein Neustart erlauben echte Namen. Die Position des LKW in der Spielwelt
+wird nur mit `diagnostics.includePosition: true` und einem Neustart
+aufgezeichnet, unabhängig von der Namensoption. Auch redigierte Aufnahmen
+enthalten Fahrverläufe und sollten bewusst behandelt werden. Es gibt keinen
+Upload.
 
 ## Backend-Fehler und eindeutiger Teststand
 

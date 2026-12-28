@@ -239,7 +239,7 @@ public sealed class ProtocolTelemetryFeedTests
         current.AsSpan(0, TelemetryProtocolV1.EventRingOffset).CopyTo(frame);
         BinaryPrimitives.WriteUInt16LittleEndian(
             frame.AsSpan(TelemetryProtocolV1.HeaderMinorOffset),
-            1);
+            TelemetryProtocolV1.MinorVersion + 1);
         WriteU32(frame, TelemetryProtocolV1.HeaderFrameSizeOffset, frame.Length);
         WriteU32(frame, TelemetryProtocolV1.HeaderEventRingOffsetOffset, newerEventOffset);
         WriteU32(frame, TelemetryProtocolV1.HeaderEventRecordSizeOffset, newerEventRecordSize);
@@ -365,7 +365,7 @@ public sealed class ProtocolTelemetryFeedTests
 
     [Theory]
     [InlineData("unknown-major", ProtocolReadError.UnsupportedMajor, 2, 0)]
-    [InlineData("unsafe-minor-size", ProtocolReadError.UnsafeLayout, 1, 1)]
+    [InlineData("unsafe-minor-size", ProtocolReadError.UnsafeLayout, 1, 2)]
     public void Protocol_reader_reports_the_found_version_for_incompatible_frames(
         string fixture,
         ProtocolReadError expectedError,
@@ -390,7 +390,7 @@ public sealed class ProtocolTelemetryFeedTests
         var result = ProtocolFrameReader.Read(currentReaderCapacity);
 
         Assert.Equal(ProtocolReadError.UnsafeLayout, result.Error);
-        Assert.Equal(new TelemetryProtocolVersion(1, 1), result.FoundVersion);
+        Assert.Equal(new TelemetryProtocolVersion(1, 2), result.FoundVersion);
     }
 
     [Fact]
@@ -1093,6 +1093,135 @@ public sealed class ProtocolTelemetryFeedTests
             Assert.IsAssignableFrom<IProtocolFrameSourceDiagnostics>(source).FoundVersion);
     }
 
+    [Fact]
+    public void Protocol_1_1_frame_exposes_world_placement_and_time_until_rest()
+    {
+        var result = ProtocolFrameReader.Read(LoadFixture("happy-path"));
+
+        Assert.Null(result.Error);
+        Assert.Equal(new TelemetryProtocolVersion(1, 1), result.FoundVersion);
+        var world = result.Snapshot!.World;
+        Assert.NotNull(world);
+        Assert.Equal(-12_345.5, world.X);
+        Assert.Equal(87.25, world.Y);
+        Assert.Equal(6_789.125, world.Z);
+        Assert.Equal(0.25, world.HeadingTurns);
+        Assert.Equal(437, result.Snapshot.MinutesUntilRest);
+    }
+
+    [Fact]
+    public void Frame_from_a_1_0_plugin_stays_compatible_and_has_no_world_placement()
+    {
+        var result = ProtocolFrameReader.Read(LoadFixture("legacy-minor-0"));
+
+        Assert.Null(result.Error);
+        Assert.Equal(new TelemetryProtocolVersion(1, 0), result.FoundVersion);
+        Assert.Equal(22.5, result.Snapshot!.SpeedMetresPerSecond);
+        Assert.Null(result.Snapshot.World);
+        Assert.Null(result.Snapshot.MinutesUntilRest);
+    }
+
+    [Fact]
+    public void A_1_0_frame_cannot_expose_world_data_through_formerly_reserved_bits()
+    {
+        var frame = LoadFixture("happy-path");
+        BinaryPrimitives.WriteUInt16LittleEndian(
+            frame.AsSpan(TelemetryProtocolV1.HeaderMinorOffset),
+            0);
+
+        var result = ProtocolFrameReader.Read(frame);
+
+        Assert.Null(result.Error);
+        Assert.Null(result.Snapshot!.World);
+        Assert.Null(result.Snapshot.MinutesUntilRest);
+    }
+
+    [Theory]
+    [InlineData(TelemetryProtocolV1.WorldPositionXOffset, double.NaN)]
+    [InlineData(TelemetryProtocolV1.WorldPositionYOffset, double.PositiveInfinity)]
+    [InlineData(TelemetryProtocolV1.WorldPositionZOffset, double.NegativeInfinity)]
+    public void Non_finite_position_is_unavailable_instead_of_a_wrong_place(int fieldOffset, double value)
+    {
+        var frame = LoadFixture("happy-path");
+        WriteF64(
+            frame,
+            TelemetryProtocolV1.SnapshotOffset + TelemetryProtocolV1.SnapshotWorldOffset + fieldOffset,
+            value);
+
+        var result = ProtocolFrameReader.Read(frame);
+
+        Assert.Null(result.Error);
+        Assert.Null(result.Snapshot!.World);
+        Assert.Equal(437, result.Snapshot.MinutesUntilRest);
+    }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(-0.01f)]
+    [InlineData(1.5f)]
+    public void Heading_outside_one_turn_makes_the_placement_unavailable(float heading)
+    {
+        var frame = LoadFixture("happy-path");
+        WriteF32(
+            frame,
+            TelemetryProtocolV1.SnapshotOffset
+                + TelemetryProtocolV1.SnapshotWorldOffset
+                + TelemetryProtocolV1.WorldHeadingOffset,
+            heading);
+
+        Assert.Null(ProtocolFrameReader.Read(frame).Snapshot!.World);
+    }
+
+    [Fact]
+    public void A_full_turn_heading_is_reported_as_north()
+    {
+        var frame = LoadFixture("happy-path");
+        WriteF32(
+            frame,
+            TelemetryProtocolV1.SnapshotOffset
+                + TelemetryProtocolV1.SnapshotWorldOffset
+                + TelemetryProtocolV1.WorldHeadingOffset,
+            1f);
+
+        Assert.Equal(0, ProtocolFrameReader.Read(frame).Snapshot!.World!.HeadingTurns);
+    }
+
+    [Fact]
+    public void World_placement_and_rest_time_need_their_own_validity_bits()
+    {
+        var withoutPlacement = LoadFixture("happy-path");
+        ClearValidity(withoutPlacement, SnapshotValidity.WorldPlacement);
+        var withoutRest = LoadFixture("happy-path");
+        ClearValidity(withoutRest, SnapshotValidity.RestStop);
+
+        var placementResult = ProtocolFrameReader.Read(withoutPlacement).Snapshot!;
+        var restResult = ProtocolFrameReader.Read(withoutRest).Snapshot!;
+
+        Assert.Null(placementResult.World);
+        Assert.Equal(437, placementResult.MinutesUntilRest);
+        Assert.NotNull(restResult.World);
+        Assert.Null(restResult.MinutesUntilRest);
+    }
+
+    [Fact]
+    public void Pause_keeps_the_last_live_world_placement_for_manual_queries()
+    {
+        var live = LoadFixture("happy-path");
+        SetLive(live);
+        var paused = NextFrame(live, 44, 0, null);
+        SetPaused(paused);
+        ClearValidity(paused, SnapshotValidity.WorldPlacement | SnapshotValidity.RestStop);
+        using var telemetry = new ProtocolTelemetryFeed(new ScriptFrameSource([live, paused]));
+
+        var observed = PollSnapshots(telemetry, 2);
+
+        Assert.Equal(TelemetryStatus.Live, observed[0].Status);
+        Assert.Equal(TelemetryStatus.Paused, observed[1].Status);
+        Assert.Equal(observed[0].World, observed[1].World);
+        Assert.Equal(-12_345.5, observed[1].World!.X);
+        Assert.Equal(437, observed[1].MinutesUntilRest);
+    }
+
     private static byte[] LoadFixture(string name)
     {
         return File.ReadAllBytes(Path.Combine(
@@ -1272,6 +1401,13 @@ public sealed class ProtocolTelemetryFeedTests
         BinaryPrimitives.WriteInt64LittleEndian(
             frame.AsSpan(offset, sizeof(long)),
             BitConverter.DoubleToInt64Bits(value));
+    }
+
+    private static void WriteF32(byte[] frame, int offset, float value)
+    {
+        BinaryPrimitives.WriteInt32LittleEndian(
+            frame.AsSpan(offset, sizeof(int)),
+            BitConverter.SingleToInt32Bits(value));
     }
 
     private static void WriteI32(byte[] frame, int offset, int value)

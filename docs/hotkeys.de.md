@@ -20,15 +20,18 @@ Die Abfragebelegung und die ETS2-Plugin-DLL bleiben unverändert.
 | V | Licht und Fahrzeugzustände | Motor, Feststellbremse, Blinker, Warnblinker, Beleuchtung und Wischer |
 | A | Anhänger und Fracht | Verbindung, Verschleiß und Frachtschaden je Anhänger; Auftragsfrachtschaden separat |
 | K | Kilometerstände | LKW-Kilometerstand und Strecke dieser Sitzung |
+| R | Tanken und Schlafen voraus | Nächste Tankstelle und nächster Schlafplatz auf der eigenen Fahrbahn, mit Seite und Entfernung; Zeit bis zur Pause |
+| Z | Nächste Straße | Entfernung zur nächsten Straße; legt einen Konsolenbefehl für das Spiel in die Zwischenablage |
 
-Alle zehn Abfragen sind implementiert. Bei veralteter Telemetrie gilt weiterhin
+Alle zwölf Abfragen sind implementiert. Bei veralteter Telemetrie gilt weiterhin
 die reine Nichtverfügbarkeitsmeldung.
 Eine neue manuelle Abfrage
 unterbricht laufende NVDA-Sprache. Auch Strg kann Sprache anderer Programme abbrechen.
 Zum erneuten Abfragen drücken Sie dieselbe Tastenkombination noch einmal.
 Jede Abfrage verwendet die dann aktuellen Daten, nicht eine gespeicherte Ansage.
-Es gibt keinen separaten Wiederholen- oder Stop-Hotkey; R und Q sind standardmäßig
-nicht belegt. Ein neuer Strg-Tastendruck leert HaulCues Warteschlange und stoppt
+Es gibt keinen separaten Wiederholen- oder Stop-Hotkey; Q ist standardmäßig
+nicht belegt, R gehört zur Abfrage „Tanken
+und Schlafen voraus“. Ein neuer Strg-Tastendruck leert HaulCues Warteschlange und stoppt
 NVDA. Gedrückthalten und Loslassen lösen keinen weiteren Stop aus. Eine neue
 Abfrage funktioniert auch dann, wenn Strg zuerst gedrückt wird. Die passive
 Windows-Erkennung verschluckt keine Tasten und zeichnet keine Tastatureingaben auf.
@@ -81,7 +84,7 @@ die aktuelle Navigations-Reststrecke und enthält laut SDK keine Fährstrecke.
 
 „Kein aktiver Auftrag“ wird nur bei ausdrücklich bekanntem Zustand gesprochen.
 Unbekannte Auftragsdaten heißen „Auftragsdaten nicht verfügbar“. Dafür muss die
-für HC-045 korrigierte Plugin-DLL installiert sein; ältere Test-DLLs können einen
+aktuelle Plugin-DLL installiert sein; ältere DLLs können einen
 fehlenden Auftrag weiterhin nur als unbekannt liefern. Fracht-, Stadt- und
 Firmennamen bleiben in der vom Spiel gelieferten Sprache. Gemischte Ansagen sind
 erlaubt, fehlende Firmen etwa bei Spezialtransporten werden benannt, gekürzte
@@ -107,6 +110,102 @@ Alle neuen Abfragen verwenden denselben Pausen-, Aktualitäts- und
 Sperrbildschirmschutz wie G und N. Sie erzeugen keine neuen automatischen Warnungen.
 Unabhängig von den Abfragen sind jetzt Verbindungs-, Kraftstoff- und getrennte
 Verschleiß-/Schadenswarnungen sowie bestätigte Auftragsereignisse aktiv.
+
+## Tankstellen und Schlafplätze voraus
+
+Diese Funktion braucht zwei Dinge: das Plugin mit Protokoll 1.1, das Position
+und Fahrtrichtung überträgt, und einen lokalen Kartenindex, den ein getrenntes
+Importprogramm einmalig aus den installierten Spieldateien erzeugt. Ohne beides
+bleibt sie stumm. Das Importprogramm ist noch nicht veröffentlicht.
+
+HaulCue sagt jeden Ort einmal an, kurz bevor die Einfahrt genommen werden muss:
+„Tankstelle voraus, Einfahrt rechts in etwa 400 Metern.“ Genannt werden nur
+Orte, an denen man laut Kartendaten tatsächlich tanken beziehungsweise schlafen
+kann und deren Einfahrt von der eigenen Fahrbahn in Fahrtrichtung erreicht
+wird. Orte der Gegenfahrbahn werden nicht angesagt. Die Meter sind Fahrmeter
+bis zur Einfahrt, nicht die Strecke aus dem Route Advisor. Bei höherem Tempo
+kommt die Ansage früher: etwa 20 Sekunden, mindestens 250 Meter vor der
+Einfahrt.
+
+Keine Ansage erfolgt beim Start, nach Pause, Laden oder Schnellreise für Orte,
+die dann schon im Ansagebereich liegen, beim Rückwärtsfahren, wenn die Straße
+nicht sicher erkannt wird, wenn vorher noch abgebogen werden müsste oder wenn
+die Einfahrt nicht mehr rechtzeitig erreichbar ist. Liegen eine Tankstelle und
+ein Schlafplatz hinter derselben Einfahrt, wird beides in einer Meldung genannt.
+
+Die Ansage schneidet selbst keine laufende Sprache ab. Während sie gesprochen
+wird, bricht nur eine ausdrückliche Abfrage oder Strg sie ab; Kraftstoff-,
+Schadens-, Verbindungs- und Auftragsmeldungen warten, bis sie zu Ende ist. Mit
+der NVDA-Erweiterung ab 0.1.0-dev.3 brechen auch Spieltasten wie Blinker,
+Schalten oder Feststellbremse sie nicht mehr ab; bis dahin schützt die
+Erweiterung nur Pfeiltasten und WASD.
+
+R fragt den Stand jederzeit ab: nächste Tankstelle und nächster Schlafplatz
+voraus mit Seite und Entfernung, dazu die Zeit bis zur nächsten nötigen Pause.
+Der Kartenindex kennt einen Ort erst etwa anderthalb Kilometer vor seiner
+Einfahrt; „in der Nähe voraus“ meint diesen Bereich. Fehlende oder nicht zur
+Spielversion passende Kartendaten, eine fehlende Position und eine nicht sicher
+erkannte Straße werden als solche gemeldet, nie als „nichts voraus“.
+
+Grenzen: Die Route des Spiel-Navis ist nicht bekannt. „Schlafplatz voraus“ ist
+keine Einparkhilfe. Die Angaben stammen aus den Kartendaten und sind im Spiel
+noch nicht durch Testfahrten bestätigt.
+
+## Nächste Straße
+
+Z hilft, wenn Sie auf einem Firmengelände stehen und die Ausfahrt nicht finden.
+HaulCue sucht im lokalen Kartenindex die nächste befahrbare Straße, sagt die
+Entfernung und legt einen fertigen Befehl für die Entwicklerkonsole des Spiels
+in die Zwischenablage, zum Beispiel:
+„Nächste Straße in etwa 60 Metern. Goto-Befehl kopiert.“
+
+HaulCue drückt dabei keine Taste im Spiel und versetzt nichts. Die folgenden
+Schritte führen Sie selbst aus:
+
+1. Strg+Umschalt+Windows+Z drücken und die Ansage abwarten.
+2. Die Konsole des Spiels öffnen. Das ist die Taste links neben der 1.
+3. Strg+V drücken und mit der Eingabetaste bestätigen. Die Kamera des Spiels
+   steht jetzt über der Straße.
+4. Die Konsole mit derselben Taste wieder schließen.
+5. Strg+F9 drücken. Das Spiel stellt den LKW an die Stelle der Kamera.
+
+Voraussetzung ist, dass Entwicklermodus und Konsole in der `config.cfg` des
+Spiels eingeschaltet sind (`g_developer` und `g_console` auf `1`). HaulCue
+ändert diese Datei nicht. Außerdem braucht die Abfrage wie „Tanken und Schlafen
+voraus“ den lokalen Kartenindex und die Plugin-DLL mit Positionsdaten.
+
+Der Befehl enthält einen Punkt in der Mitte einer Fahrspur, die Höhe der
+Straße und die Richtung entlang der Straße. Auf einer Einbahnstraße ist das
+die erlaubte Richtung, sonst die Richtung, in die der LKW schon ungefähr
+zeigt. Gewählt wird die äußere Spur dieser Richtung, also die rechte, in
+Großbritannien die linke. Auf einer Autobahn ist das die rechte Spur der
+eigenen Fahrbahn, nicht der Mittelstreifen. Der Punkt bleibt mindestens 5 Meter
+von den Enden des Abschnitts entfernt, damit er nicht an einer Kreuzung oder
+am Rand eines Firmengeländes landet.
+
+Grenzen:
+
+- Gesucht wird im Umkreis von 2 Kilometern; die Entfernung ist Luftlinie. Liegt
+  nichts näher, heißt es „Keine Straße in der Nähe gefunden.“
+- Die Lage der Fahrspuren steht erst in einem Kartenindex, der seit dem
+  13. Dezember 2026 erzeugt wurde. Mit einem älteren Index liegt der Punkt auf
+  der Mittellinie der Straße, und HaulCue sagt zusätzlich „Spurlage unbekannt,
+  Punkt auf der Mittellinie.“ Dann den Kartenimport neu ausführen.
+- Kreuzungen und das Firmengelände selbst stehen nicht im Index. Gefunden wird
+  die nächste freie Strecke, nicht die Ausfahrt des Geländes.
+- Der bisherige Inhalt der Zwischenablage wird ersetzt. Der Befehl enthält Ihre
+  Position in der Spielwelt; HaulCue hält ihn aus dem Windows-Zwischenablageverlauf
+  und aus der Synchronisierung auf andere Geräte heraus.
+- Fehlen Kartendaten oder Position, ist die Telemetrie veraltet oder lehnt
+  Windows den Zugriff auf die Zwischenablage ab, wird nichts kopiert und der
+  Grund genannt.
+- Im Spiel am 27. Dezember 2026 geprüft: Die Konsole nimmt Strg+V an, und
+  Strg+F9 versetzt den LKW an die Koordinaten. Die erste Fassung drehte wegen
+  einer falschen Yaw-Zählung die Fahrtrichtung um und setzte den LKW auf
+  schrägen Straßen quer; die Zählung ist korrigiert. Noch nicht erneut im Spiel
+  geprüft: ob der LKW danach in Fahrtrichtung und in der Spur steht, ob ein
+  angekoppelter Anhänger mitkommt und ob das Spiel den Sprung bei
+  World-of-Trucks-Aufträgen sperrt.
 
 ## Automatische Meldungen
 
@@ -162,6 +261,8 @@ stoppt, jede neue Abfrage unterbricht wie bisher.
 
 ## Belegung ändern
 
+Am einfachsten ändern Sie Kürzel im HaulCue-Fenster unter „Einstellungen“;
+belegte und doppelte Kombinationen werden dort vor dem Speichern gemeldet.
 Optional kann `config.json` unter `%LOCALAPPDATA%\HaulCue` einen `hotkeys`-Abschnitt
 enthalten. Mit `portable.flag` neben der EXE wird stattdessen `data\config.json`
 neben der Anwendung gelesen. Eine fehlende Datei wird vollständig mit Standards
@@ -176,7 +277,8 @@ angelegt; siehe [Konfiguration](configuration.de.md).
 ```
 
 Die Befehlsnamen sind `shortStatus`, `fullStatus`, `speed`, `navigation`, `job`,
-`fuel`, `damage`, `vehicle`, `trailers` und `distance`.
+`fuel`, `damage`, `vehicle`, `trailers`, `distance`, `servicesAhead` und
+`nearestRoad`.
 Eventuell selbst angelegte alte `hotkeys.repeat`- oder `hotkeys.stopSpeech`-Einträge
 müssen entfernt werden; jeder wird wie ein unbekannter Befehl mit einer Fehlermeldung abgelehnt.
 Nicht angegebene Befehle behalten ihre Standards. Zulässig sind Ctrl/Strg,

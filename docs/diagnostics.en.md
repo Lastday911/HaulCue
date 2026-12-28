@@ -1,20 +1,46 @@
-# Tray menu and local diagnostics
+# Main window, tray menu and local diagnostics
 
-HaulCue has no main window. Press Windows+B, select the HaulCue icon and open
+## Main window
+
+HaulCue opens a window with five sections when it starts. It stays closed while
+ETS2 is in the foreground. The list on the left switches sections with the arrow
+keys or a click; Ctrl+Tab and Ctrl+Shift+Tab work from anywhere.
+
+- **Overview:** state of telemetry, NVDA, map data and diagnostic recording, each
+  with the matching button. Restart and exit HaulCue here as well.
+- **Queries:** all twelve queries as buttons with their shortcuts, followed by the
+  last message as text and a button that stops speech.
+- **Messages:** the last 100 messages for reading.
+- **Settings:** see [configuration](configuration.en.md).
+- **Help:** guides, recording and log folders, configuration file and version.
+
+Closing the window or pressing Escape only hides it; shortcuts and announcements
+keep running. To open it again, start HaulCue.exe once more, click the icon in the
+notification area or choose “Open HaulCue” there. Automatic announcements never
+open the window.
+
+“Import map” starts the separate map import program, which has not been published
+yet. Its path is under “Programs”
+in the settings. The import takes about a minute; restart HaulCue afterwards.
+
+## Tray menu
+
+Press Windows+B, select the HaulCue icon and open
 its menu with the context-menu key or Shift+F10. You may first need to expand
 hidden icons. Use arrow keys, Enter and Escape. NVDA reads native Windows menu
 items. This intentional focus change is permitted; automatic notices never
 open the menu.
 
-Commands: connection status, test NVDA, open configuration file, open log folder,
+Commands: open HaulCue, settings, connection status, test NVDA, show messages,
+open configuration file, open log folder,
 start/stop diagnostic recording, About HaulCue, restart HaulCue and exit.
 Status is refreshed when opening the menu; selecting it speaks through the
 guarded NVDA output. Opening configuration reminds you that edits take effect
 after restarting. Restart also ends any active recording.
 
-“Test NVDA” opens a readable window with “HaulCue NVDA speech test.” After the
+“Test NVDA” shows “HaulCue NVDA speech test.” in the Messages section. After the
 window transition, the sentence is sent to NVDA. Detected connection errors appear
-in that window. Successful submission does not establish that speech was audible.
+there. Successful submission does not establish that speech was audible.
 
 If NVDA stops answering while HaulCue runs, for example during an NVDA restart,
 HaulCue keeps running. Messages from that time are lost and not repeated later,
@@ -27,7 +53,7 @@ whose subsequent speech submission failed. Long texts are truncated after 4000
 characters. “Refresh” loads the current history; Tab moves between text and buttons,
 and Escape closes. Automatic announcements never open a window or replace text
 while you read it. History exists only in memory, may contain game names, and is
-cleared on a detected protected desktop and on exit. Locking also closes the window.
+cleared on a detected protected desktop and on exit.
 
 ## Local files
 
@@ -59,8 +85,10 @@ to limit total disk usage.
 Cargo, city, company, plate and other text fields are replaced with randomly keyed
 identifiers stable within one capture, preserving detectable identity changes for
 rule tests. The key is not saved. Actual names require `diagnostics.includeNames:
-true` in JSON and a restart. Even redacted captures contain driving histories;
-share them deliberately. There is no upload path.
+true` in JSON and a restart. The truck's position in the game world is recorded
+only with `diagnostics.includePosition: true` and a restart, independently of
+the names option. Even redacted captures contain driving histories; share them
+deliberately. There is no upload path.
 
 ## Backend errors and the current build
 
