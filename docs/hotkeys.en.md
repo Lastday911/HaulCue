@@ -135,7 +135,8 @@ side and distance, plus the time until the next required rest. The map index
 knows a place only about one and a half kilometers before its entry; "nearby
 ahead" means that range. Missing map data, map data of another game version, a
 missing position and an uncertain road are reported as such, never as "nothing
-ahead".
+ahead". With fatigue switched off in the game, ETS2 may still supply a rest
+time. HaulCue cannot detect this; ignore the rest time in that case.
 
 Limits: the route of the in-game navigation is unknown. "Rest stop ahead" is no
 parking aid. The statements come from the map data and are not yet confirmed by

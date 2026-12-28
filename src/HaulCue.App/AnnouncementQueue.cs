@@ -543,7 +543,12 @@ internal sealed class AnnouncementQueue : IAnnouncementOutput, IDisposable, IAsy
                 {
                     // Critical and guidance speech return only when NVDA has
                     // finished them, so nothing of them can still be speaking.
-                    if (item.Announcement.Priority is not (MessagePriority.Critical or MessagePriority.Guidance))
+                    // Guidance also waited for everything NVDA was saying before it.
+                    if (item.Announcement.Priority == MessagePriority.Guidance)
+                    {
+                        unboundedNvdaPriority = null;
+                    }
+                    else if (item.Announcement.Priority != MessagePriority.Critical)
                     {
                         unboundedNvdaPriority = HigherPriority(
                             unboundedNvdaPriority,

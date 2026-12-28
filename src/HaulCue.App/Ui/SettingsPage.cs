@@ -387,7 +387,7 @@ internal sealed class SettingsPage : TableLayoutPanel
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var name = caption.Replace("&", "", StringComparison.Ordinal);
         control.AccessibleName = name;
-        var label = new Caption { Text = caption, UseMnemonic = true };
+        var label = new Caption { Text = caption, UseMnemonic = true, Target = control };
         if (note is null)
         {
             label.Anchor = AnchorStyles.Left;
@@ -410,7 +410,7 @@ internal sealed class SettingsPage : TableLayoutPanel
         var grid = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Top, Margin = new Padding(0, 10, 0, 12) };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        var label = new Caption { Text = caption, UseMnemonic = true, Margin = new Padding(0, 0, 0, 6) };
+        var label = new Caption { Text = caption, UseMnemonic = true, Target = box, Margin = new Padding(0, 0, 0, 6) };
         grid.Controls.Add(label);
         grid.SetColumnSpan(label, 2);
         grid.Controls.Add(new FieldFrame(box) { Dock = DockStyle.Fill, Margin = new Padding(0, 0, 8, 0) });

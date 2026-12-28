@@ -409,6 +409,21 @@ public sealed class AnnouncementQueueTests
     }
 
     [Fact]
+    public async Task After_a_finished_guidance_announcement_nothing_earlier_is_left_to_interrupt()
+    {
+        var backend = new ControlledSpeechBackend(blockFirstMessage: false);
+        await using var queue = new AnnouncementQueue(backend, AllowOutput.Instance);
+        await queue.AnnounceAsync(new Announcement(MessagePriority.Automatic, "earlier message"));
+        await queue.AnnounceAsync(new Announcement(MessagePriority.Guidance, "fuel station ahead"));
+
+        await queue.AnnounceAsync(new Announcement(MessagePriority.ConnectionOrJob, "job delivered"));
+
+        Assert.Equal(
+            ["speak:earlier message", "speak:fuel station ahead", "speak:job delivered"],
+            backend.Operations);
+    }
+
+    [Fact]
     public async Task After_a_finished_guidance_announcement_a_critical_message_interrupts_automatic_speech_as_before()
     {
         var backend = new ControlledSpeechBackend(blockFirstMessage: false);
